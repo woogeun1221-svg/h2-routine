@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderY27Today, resetY27Ui, closeY27Edit } from '../src/views/y2027.js';
-import { renderY27Settings, resetY27SettingsUi } from '../src/views/y2027Settings.js';
-import { normalizeY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from '../src/y2027.js';
+import { renderY27Settings } from '../src/views/y2027Settings.js';
+import { normalizeY2027, y27Add, y27Patch, y27Remove, y27SetGoal } from '../src/y2027.js';
 
-/* index.html 오늘 화면의 2027 자리(#y27Brief, #y27More)와 설정의 2027 묶음과 같은 id 골격. 핸들러는 main.js 와 같은 규칙(add, text는 다시 그리지 않음). */
+/* index.html 오늘 화면의 2027 자리(#y27Brief)와 설정의 2027 목표와 같은 id 골격. 핸들러는 main.js 와 같은 규칙(add, text는 다시 그리지 않음). */
 function mount() {
   document.body.innerHTML = `
     <section id="y27Brief" hidden></section>
-    <details id="y27More" hidden><summary></summary><div id="y27Rap"></div><div id="y27Trust"></div></details>
-    <div id="y27GoalRows"></div><div id="y27TrustRows"></div>`;
-  resetY27Ui(); resetY27SettingsUi();
+    <div id="y27GoalRows"></div>`;
+  resetY27Ui();
 }
 function app(y, t) {
   const h = {
@@ -25,16 +24,14 @@ function app(y, t) {
 }
 const brief = () => document.getElementById('y27Brief');
 const row = key => document.querySelector(`#y27Brief [data-y27="${key}"]`);
-const rap = () => document.querySelector('#y27Rap [data-y27="rap"]');
 const text = (key, sel) => row(key).querySelector(sel).textContent;
 
 describe('오늘 화면의 2027', () => {
   beforeEach(mount);
 
-  it('맨 위 블록에 세 줄(독서와 영화, 새로운 사람, 글), 접는 칸에 랩 카드와 신뢰 명단', () => {
+  it('맨 위 블록에 세 줄(독서와 영화, 새로운 사람, 글)', () => {
     app(normalizeY2027(undefined), '2027-03-15');
     expect(brief().hidden).toBe(false);
-    expect(document.getElementById('y27More').hidden).toBe(false);
     expect([...brief().querySelectorAll('.y27-brow')].map(r => r.dataset.y27)).toEqual(['media', 'people', 'posts']);
     expect([...brief().querySelectorAll('.y27-bname')].map(n => n.textContent)).toEqual(['독서, 영화', '새로운 사람', '글결과물 공유']);
     expect(text('media', '.y27-bval')).toBe('0 / 100개');
@@ -43,9 +40,19 @@ describe('오늘 화면의 2027', () => {
     expect(brief().querySelectorAll('.y27-bplus').length).toBe(3);
     expect(brief().querySelectorAll('.y27-bar').length).toBe(3);
     expect(brief().querySelector('.y27-brief-note').textContent).toBe('90일째 / 381일');
-    expect(rap().querySelector('.y27-val').textContent).toBe('0 / 4벌스');
-    expect(document.querySelectorAll('#y27Trust .y27-trow').length).toBe(8);
     expect(document.body.textContent).not.toContain('·');
+  });
+
+  it('랩과 신뢰 명단은 저장된 기록이 있어도 화면에 나오지 않고, 기록은 그대로 남는다', () => {
+    const y = normalizeY2027({ log: { rap: [{ id: 'r1', d: '2027-02-14', title: '1벌스' }] },
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-03-02', memo: 'NAND 글' }] }] });
+    const kept = JSON.stringify({ rap: y.log.rap, trust: y.trust });
+    app(y, '2027-03-15');
+    ['media', 'people', 'posts'].forEach(key => row(key).querySelector('.y27-bplus').click());
+    expect(document.querySelector('[data-y27="rap"]')).toBe(null);
+    expect(document.querySelectorAll('.y27-card, .y27-quarters, .y27-trow, #y27More, #y27Rap, #y27Trust').length).toBe(0);
+    expect(document.body.textContent).not.toMatch(/랩|벌스|신뢰|사람 하나|NAND/);
+    expect(JSON.stringify({ rap: y.log.rap, trust: y.trust })).toBe(kept);
   });
 
   it('지금(2026-12-16)부터 시작: 첫날부터 +1과 속도가 보이고, 그 전과 2027이 끝난 뒤에는 숨는다', () => {
@@ -61,7 +68,6 @@ describe('오늘 화면의 2027', () => {
       app(y, t);
       expect(brief().hidden).toBe(true);
       expect(brief().children.length).toBe(0);
-      expect(document.getElementById('y27More').hidden).toBe(true);
     }
   });
 
@@ -163,110 +169,39 @@ describe('오늘 화면의 2027', () => {
     expect(row('media').querySelector('.y27-gap')).toBe(null);
   });
 
-  it('랩 카드: +1, 분기 네 칸은 기록이 있는 분기만 채움', () => {
-    const y = normalizeY2027({ log: { rap: [{ id: 'a', d: '2027-02-14' }, { id: 'b', d: '2027-08-01' }] } });
-    app(y, '2027-09-01');
-    const cells = () => [...rap().querySelectorAll('.y27-q')];
-    expect(cells().map(c => c.textContent)).toEqual(['1Q', '2Q', '3Q', '4Q']);
-    expect(cells().map(c => c.classList.contains('on'))).toEqual([true, false, true, false]);
-    expect(brief().querySelector('.y27-quarters')).toBe(null);
-    rap().querySelector('.y27-plus').click();
-    expect(y.log.rap.length).toBe(3);
-    expect(rap().querySelector('.y27-val').textContent).toBe('3 / 4벌스');
-    expect(rap().querySelector('.y27-edit')).not.toBe(null);
-  });
-
-  it('신뢰 명단: 오래된 순, 오늘 기록 한 번, 다시 누르면 겹쳐 쌓이지 않고 메모 칸', () => {
-    const y = normalizeY2027(undefined);
-    y.trust[0].log.push({ id: 'l1', d: '2027-03-02', memo: 'NAND 글' });
-    app(y, '2027-03-15');
-    const rows = () => [...document.querySelectorAll('#y27Trust .y27-trow')];
-    expect(rows().length).toBe(8);
-    expect(rows()[0].querySelector('.y27-tname').textContent).toBe('완선');
-    expect(rows()[0].querySelector('.y27-tlast').textContent).toBe('마지막으로 건넨 날 없음');
-    expect(rows()[7].querySelector('.y27-tname').textContent).toBe('재현');
-    expect(rows()[7].querySelector('.y27-tlast').textContent).toBe('마지막으로 건넨 날 3.2, 13일 지남');
-    expect(document.getElementById('y27Trust').textContent).not.toMatch(/%|목표/);
-
-    rows()[0].querySelector('.y27-tbtn').click();
-    expect(y.trust[1].log).toEqual([{ id: y.trust[1].log[0].id, d: '2027-03-15' }]);
-    const done = document.querySelector('#y27Trust [data-person="p2"]');
-    expect(rows()[7]).toBe(done); // 방금 건넨 사람은 맨 아래로
-    expect(done.querySelector('.y27-tlast').textContent).toBe('마지막으로 건넨 날 3.15, 오늘');
-    expect(done.querySelector('.y27-tbtn').textContent).toBe('오늘 기록됨');
-    const memo = done.querySelector('.y27-edit .y27-input');
-    memo.value = '하이닉스 메모'; memo.dispatchEvent(new Event('input'));
-    expect(y.trust[1].log[0].memo).toBe('하이닉스 메모');
-    document.querySelector('#y27Trust [data-person="p2"] .y27-tbtn').click();
-    expect(y.trust[1].log.length).toBe(1);
-
-    document.querySelector('#y27Trust [data-person="p1"] .y27-tmain').click();
-    const item = document.querySelector('#y27Trust [data-person="p1"] .y27-item');
-    expect(item.textContent).toBe('3.2NAND 글');
-    item.click();
-    document.querySelector('#y27Trust [data-person="p1"] .y27-del').click();
-    expect(y.trust[0].log).toEqual([]);
-  });
-
   it('정상, 최소, 미달 표시 클래스를 쓰지 않는다', () => {
-    const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-01-01', kind: 'inv' }], rap: [{ id: 'r', d: '2027-01-02' }] } });
+    const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-01-01', kind: 'inv' }] } });
     app(y, '2027-03-15');
     row('posts').querySelector('.y27-btoggle').click();
     expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .bar-fill, .danger, .forge-row').length).toBe(0);
   });
 });
 
-describe('설정의 2027 묶음', () => {
+describe('설정의 2027 목표', () => {
   beforeEach(mount);
   function settings(y) {
-    const h = {
-      setGoal: vi.fn((k, n) => y27SetGoal(y, k, n)), trustRename: vi.fn((id, n) => y27TrustRename(y, id, n)),
-      trustAdd: vi.fn(n => { y27TrustAdd(y, n); h.redraw(); }), trustRemove: vi.fn(id => { y27TrustRemove(y, id); h.redraw(); }),
-      redraw: () => renderY27Settings(y, h)
-    };
-    h.redraw();
+    const h = { setGoal: vi.fn((k, n) => y27SetGoal(y, k, n)) };
+    renderY27Settings(y, h);
     return h;
   }
 
-  it('목표치 네 줄, 유효한 값만 저장', () => {
-    const y = normalizeY2027({ goals: { media: 120 } });
+  it('목표치 세 줄(랩 없음), 유효한 값만 저장', () => {
+    const y = normalizeY2027({ goals: { media: 120, rap: 6 } });
     const h = settings(y);
-    const inputs = [...document.querySelectorAll('#y27GoalRows input')];
-    expect(inputs.map(i => i.value)).toEqual(['120', '20', '26', '4']);
-    inputs[3].value = '8'; inputs[3].dispatchEvent(new Event('change'));
-    expect(h.setGoal).toHaveBeenCalledWith('rap', 8);
-    expect(y.goals.rap).toBe(8);
+    const rows = [...document.querySelectorAll('#y27GoalRows .goal-row')];
+    expect(rows.map(r => r.dataset.y27Goal)).toEqual(['media', 'people', 'posts']);
+    const inputs = rows.map(r => r.querySelector('input'));
+    expect(inputs.map(i => i.value)).toEqual(['120', '20', '26']);
+    inputs[2].value = '30'; inputs[2].dispatchEvent(new Event('change'));
+    expect(h.setGoal).toHaveBeenCalledWith('posts', 30);
+    expect(y.goals.posts).toBe(30);
     vi.stubGlobal('alert', vi.fn());
     inputs[0].value = '0'; inputs[0].dispatchEvent(new Event('change'));
     expect(alert).toHaveBeenCalled();
     expect(inputs[0].value).toBe('120');
     expect(y.goals.media).toBe(120);
+    expect(y.goals.rap).toBe(6); // 화면에 없는 목표는 저장된 값 그대로
+    expect(document.body.textContent).not.toMatch(/랩|신뢰/);
     vi.unstubAllGlobals();
-  });
-
-  it('명단 추가, 이름 수정, 두 번 눌러 삭제', () => {
-    const y = normalizeY2027(undefined);
-    y.trust[0].log.push({ id: 'l1', d: '2027-03-02' });
-    settings(y);
-    const rows = () => [...document.querySelectorAll('#y27TrustRows [data-person]')];
-    expect(rows().length).toBe(8);
-    const name = rows()[1].querySelector('input');
-    name.value = '완선이'; name.dispatchEvent(new Event('change'));
-    expect(y.trust[1].name).toBe('완선이');
-    name.value = '  '; name.dispatchEvent(new Event('change'));
-    expect(y.trust[1].name).toBe('완선이');
-
-    const add = document.querySelector('#y27TrustRows .y27-set-add');
-    add.querySelector('input').value = '새 사람';
-    add.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(y.trust.map(p => p.name).slice(-1)).toEqual(['새 사람']);
-    expect(rows().length).toBe(9);
-
-    rows()[0].querySelector('.y27-set-del').click();
-    expect(y.trust.length).toBe(9); // 한 번으로는 안 지워진다
-    expect(rows()[0].querySelector('.y27-set-yes').textContent).toBe('기록 1건도 삭제');
-    rows()[0].querySelector('.y27-set-yes').click();
-    expect(y.trust.map(p => p.name)).not.toContain('재현');
-    expect(rows().length).toBe(8);
   });
 });

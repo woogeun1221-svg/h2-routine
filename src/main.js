@@ -14,7 +14,7 @@ import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
 import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
-import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from './y2027.js';
+import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
 import { createPushClient, pushStatusText } from './push.js';
 import { reflectionArchiveText } from './reflection.js';
@@ -297,8 +297,8 @@ function resetGoals() {
   save(); render();
 }
 
-/* ---------- 2027 카운터와 신뢰 명단 (오늘 화면) ----------
-   state.y2027만 바꾼다. days, 판정, 스트릭과 무관하다. 글 칸(제목, 메모, 이름, 목표 숫자)은 저장만 하고 다시 그리지 않는다. */
+/* ---------- 2027 카운터 (오늘 화면 맨 위) ----------
+   state.y2027만 바꾼다. days, 판정, 스트릭과 무관하다. 글 칸(제목, 목표 숫자)은 저장만 하고 다시 그리지 않는다. */
 function y27Do(fn, redraw) {
   return function () {
     var out = fn.apply(null, [state.y2027].concat([].slice.call(arguments)));
@@ -309,17 +309,11 @@ function y27Do(fn, redraw) {
 }
 function y27Handlers() {
   return {
-    add: y27Do(function (y, scope) { return y27Add(y, scope, todayStr()); }, false),
+    add: y27Do(function (y, key) { return y27Add(y, key, todayStr()); }, false),
     patch: y27Do(y27Patch, true),
-    text: y27Do(function (y, scope, id, text) { return y27Patch(y, scope, id, { text: text }); }, false),
+    text: y27Do(function (y, key, id, text) { return y27Patch(y, key, id, { text: text }); }, false),
     remove: y27Do(y27Remove, true),
     redraw: render
-  };
-}
-function y27SettingsHandlers() {
-  return {
-    setGoal: y27Do(y27SetGoal, false), trustAdd: y27Do(y27TrustAdd, true),
-    trustRename: y27Do(y27TrustRename, false), trustRemove: y27Do(y27TrustRemove, true), redraw: render
   };
 }
 
@@ -420,7 +414,7 @@ function render() {
   if (activeTab === 'today') {
     if (viewDate && viewDate > t) viewDate = null; // 시계가 뒤로 간 경우 방어
     renderToday(state, t, todayHandlers(), targetDay());
-    renderY27Today(state.y2027, t, y27Handlers()); // 맨 위 2027 카운터 셋, 아래 접는 칸의 랩과 신뢰 명단. 판정과 무관
+    renderY27Today(state.y2027, t, y27Handlers()); // 맨 위 2027 카운터 셋. 판정과 무관
   } else if (activeTab === 'plan') {
     renderPlan(state, t, planView(), planHandlers());
   } else if (activeTab === 'trends') {
@@ -435,7 +429,7 @@ function render() {
     renderHealth();
   } else {
     renderSettings(state, { setGoal: setGoal });
-    renderY27Settings(state.y2027, y27SettingsHandlers());
+    renderY27Settings(state.y2027, { setGoal: y27Do(y27SetGoal, false) });
     renderResetArm();
     push.prefetch(); // 알림 켜기 탭 전에 서버 키를 받아 두면 권한 요청과 구독이 한 동작 안에 끝난다
   }

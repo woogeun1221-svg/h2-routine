@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  Y27, Y27_TODAY, Y27_COUNTERS, Y27_TRUST_DEFAULT, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
-  y27GapText, y27PostInfo, y27RapQuarters, y27TrustRows, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal,
-  y27TrustAdd, y27TrustRename, y27TrustRemove
+  Y27, Y27_TODAY, Y27_COUNTERS, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
+  y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
@@ -16,14 +15,12 @@ const routine = () => ({
 });
 
 describe('normalizeY2027 — 고쳐 읽기', () => {
-  it('키가 없으면 빈 기록, 기본 목표, 기본 명단 8명', () => {
+  it('키가 없으면 빈 기록, 기본 목표, 빈 명단', () => {
     const y = normalizeY2027(undefined);
     expect(y.goals).toEqual({ media: 100, people: 20, posts: 26, rap: 4 });
     expect(Object.keys(y.log)).toEqual(['media', 'people', 'posts', 'rap']);
     Y27_COUNTERS.forEach(c => expect(y.log[c.key]).toEqual([]));
-    expect(y.trust.map(p => p.name)).toEqual(Y27_TRUST_DEFAULT);
-    expect(y.trust.map(p => p.name)).toEqual(['재현', '완선', '몰디브', '동근', '승덕', '종환', '안아줘', '아웃로']);
-    expect(y.trust.every(p => p.log.length === 0)).toBe(true);
+    expect(y.trust).toEqual([]); // 기본 명단은 코드에 두지 않는다
   });
 
   it('틀린 모양은 던지지 않고 버리거나 기본값으로 채운다', () => {
@@ -34,15 +31,19 @@ describe('normalizeY2027 — 고쳐 읽기', () => {
       goals: { media: 50, people: -1, posts: 2.5, rap: '4' },
       log: { media: [{ id: 'a', d: '2027-02-30' }, { id: 'b', d: '2027-02-28', title: '  책  ', kind: 'nope' }, 'x', null,
         { id: 'b', d: '2027-03-01' }, { d: '2027-03-02', kind: 'film', vis: 'ext' }], posts: 'oops' },
-      trust: [{ id: 'p1', name: '재현', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }, { d: 'bad' }] }, { name: '' }, 7]
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }, { d: 'bad' }] }, { name: '' }, 7]
     });
     expect(y.goals).toEqual({ media: 50, people: 20, posts: 26, rap: 4 });
     expect(y.log.media).toEqual([{ id: 'b', d: '2027-02-28', title: '책' }, { id: 'media:5', d: '2027-03-02', kind: 'film' }]);
     expect(y.log.posts).toEqual([]);
-    expect(y.trust).toEqual([{ id: 'p1', name: '재현', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }] }]);
+    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }] }]);
   });
 
-  it('명단을 다 지운 상태(빈 배열)는 기본 명단으로 되돌리지 않는다', () => {
+  it('화면에서 뺀 랩과 신뢰 명단도 저장돼 있던 값은 그대로 읽는다', () => {
+    const y = normalizeY2027({ log: { rap: [{ id: 'r1', d: '2026-12-16', title: '1벌스' }] },
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }, { id: 'p2', name: '사람 둘', log: [] }] });
+    expect(y.log.rap).toEqual([{ id: 'r1', d: '2026-12-16', title: '1벌스' }]);
+    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }, { id: 'p2', name: '사람 둘', log: [] }]);
     expect(normalizeY2027({ trust: [] }).trust).toEqual([]);
   });
 });
@@ -84,7 +85,7 @@ describe('집계와 속도', () => {
     expect(y27PaceText(72, 100, '개', '2028-01-02')).toBe('2027 마감, 최종 72개');
   });
 
-  it('오늘 화면 맨 위 블록에는 독서와 영화, 새로운 사람, 글 셋', () => {
+  it('화면에 나오는 카운터는 독서와 영화, 새로운 사람, 글 셋', () => {
     expect(Y27_TODAY).toEqual(['media', 'people', 'posts']);
   });
 
@@ -94,7 +95,7 @@ describe('집계와 속도', () => {
   });
 });
 
-describe('글과 랩', () => {
+describe('글', () => {
   it('마지막 공유 뒤 지난 일수, 14일을 넘어야 강조, 다음 차례는 마지막 글 종류의 반대', () => {
     const y = normalizeY2027({ log: { posts: [
       { id: 'a', d: '2027-02-20', kind: 'misc' }, { id: 'b', d: '2027-03-01', kind: 'inv' }, { id: 'c', d: '2027-04-01', kind: 'misc' }
@@ -104,39 +105,6 @@ describe('글과 랩', () => {
     expect(y27PostInfo(y, '2027-04-01')).toMatchObject({ days: 0, late: false, next: '투자 글' });
     expect(y27PostInfo(y, '2027-02-01')).toBe(null);
     expect(y27PostInfo(normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-03-01' }] } }), '2027-03-02').next).toBe(null);
-  });
-
-  it('분기 네 칸은 2027년 기록이 있는 분기만 채운다', () => {
-    const y = normalizeY2027({ log: { rap: [{ id: 'a', d: '2027-03-31' }, { id: 'b', d: '2027-10-01' }, { id: 'c', d: '2026-05-01' }] } });
-    expect(y27RapQuarters(y)).toEqual([true, false, false, true]);
-    const dec = normalizeY2027({ log: { rap: [{ id: 'a', d: '2026-12-20' }] } }); // 2026년 12월: 수에는 들어가고 분기 칸은 없다
-    expect([y27Count(dec, 'rap'), y27RapQuarters(dec)]).toEqual([1, [false, false, false, false]]);
-  });
-});
-
-describe('신뢰 명단', () => {
-  it('오래된 순, 건넨 적 없는 사람이 맨 위, 같으면 명단 순서', () => {
-    const y = normalizeY2027(undefined);
-    y.trust[0].log.push({ id: 'a', d: '2027-03-10' });                       // 재현 5일
-    y.trust[2].log.push({ id: 'b', d: '2027-02-01' }, { id: 'c', d: '2027-01-01' }); // 몰디브 42일
-    y.trust[3].log.push({ id: 'd', d: '2027-03-15' });                       // 동근 오늘
-    const rows = y27TrustRows(y, '2027-03-15');
-    expect(rows.map(r => r.person.name)).toEqual(['완선', '승덕', '종환', '안아줘', '아웃로', '몰디브', '재현', '동근']);
-    expect(rows.slice(5).map(r => [r.last, r.days])).toEqual([['2027-02-01', 42], ['2027-03-10', 5], ['2027-03-15', 0]]);
-    expect(rows[0]).toMatchObject({ last: null, days: null });
-  });
-
-  it('추가, 이름 수정, 삭제', () => {
-    const y = normalizeY2027(undefined);
-    const p = y27TrustAdd(y, '  새 사람 ');
-    expect(y.trust.length).toBe(9);
-    expect(p.name).toBe('새 사람');
-    expect(y27TrustAdd(y, '   ')).toBe(null);
-    expect(y27TrustRename(y, 'p1', '재현이')).toBe(true);
-    expect(y27TrustRename(y, 'p1', '')).toBe(false);
-    expect(y.trust[0].name).toBe('재현이');
-    expect(y27TrustRemove(y, 'p8')).toBe(true);
-    expect(y.trust.map(x => x.name)).toEqual(['재현이', '완선', '몰디브', '동근', '승덕', '종환', '안아줘', '새 사람']);
   });
 });
 
@@ -156,16 +124,18 @@ describe('기록 바꾸기', () => {
     expect(y.log.posts).toEqual([]);
   });
 
-  it('종류가 없는 카운터와 명단 기록에는 종류가 붙지 않는다', () => {
-    const y = normalizeY2027(undefined);
-    const e = y27Add(y, 'rap', '2027-03-15');
-    y27Patch(y, 'rap', e.id, { kind: 'book', text: '1벌스' });
-    expect(y.log.rap[0]).toEqual({ id: e.id, d: '2027-03-15', title: '1벌스' });
-    const l = y27Add(y, 't:p1', '2027-03-15');
-    y27Patch(y, 't:p1', l.id, { text: '하이닉스 글', kind: 'inv' });
-    expect(y.trust[0].log).toEqual([{ id: l.id, d: '2027-03-15', memo: '하이닉스 글' }]);
-    expect(y27Add(y, 't:none', '2027-03-15')).toBe(null);
-    expect(y27Add(y, 'nope', '2027-03-15')).toBe(null);
+  it('종류가 없는 카운터에는 종류가 붙지 않고, 모르는 키는 아무것도 바꾸지 않는다', () => {
+    const y = normalizeY2027({ trust: [{ id: 'p1', name: '사람 하나', log: [] }] });
+    const e = y27Add(y, 'people', '2027-03-15');
+    y27Patch(y, 'people', e.id, { kind: 'book', vis: 'ext', text: '새 사람' });
+    expect(y.log.people[0]).toEqual({ id: e.id, d: '2027-03-15', title: '새 사람' });
+    for (const key of ['nope', 't:p1', 'trust']) {
+      expect(y27Add(y, key, '2027-03-15')).toBe(null);
+      expect(y27Find(y, key, e.id)).toBe(null);
+      expect(y27Patch(y, key, e.id, { text: 'x' })).toBe(null);
+      expect(y27Remove(y, key, e.id)).toBe(false);
+    }
+    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [] }]); // 명단은 화면에서 건드릴 길이 없다
   });
 
   it('목록은 최근 날짜가 위, 같은 날은 나중에 넣은 것이 위', () => {
@@ -193,9 +163,7 @@ describe('하루 판정과 분리', () => {
     expect(snap()).toBe(before);
     const ids = Y27_COUNTERS.map(c => y27Add(y, c.key, '2027-03-15').id);
     y27Patch(y, 'media', ids[0], { text: '원칙', kind: 'book' });
-    y27Add(y, 't:p1', '2027-03-15');
-    y27SetGoal(y, 'rap', 8);
-    y27TrustAdd(y, '새 사람');
+    y27SetGoal(y, 'media', 120);
     expect(snap()).toBe(before);
     Y27_COUNTERS.forEach((c, i) => y27Remove(y, c.key, ids[i]));
     expect(snap()).toBe(before);
@@ -211,17 +179,18 @@ describe('내보내기와 가져오기', () => {
     y.log.posts.push({ id: 'w1', d: '2027-01-10', title: 'NAND', kind: 'inv', vis: 'ext' });
     y.log.rap.push({ id: 'r1', d: '2027-02-14' });
     y.goals.media = 120;
-    y27TrustRemove(y, 'p8');
-    y.trust.push({ id: 'x1', name: '새 사람', log: [] });
-    y.trust[0].log.push({ id: 'l1', d: '2027-02-02', memo: 'NAND 글' });
+    y.trust.push({ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-02-02', memo: 'NAND 글' }] }, { id: 'x1', name: '새 사람', log: [] });
     return state;
   };
 
-  it('내보낸 JSON에 y2027이 들어 있다', () => {
-    expect(JSON.parse(exportText(used())).y2027.log.media.length).toBe(2);
+  it('내보낸 JSON에 y2027이 들어 있다(화면에서 뺀 랩과 명단 기록도 같이)', () => {
+    const out = JSON.parse(exportText(used())).y2027;
+    expect(out.log.media.length).toBe(2);
+    expect(out.log.rap).toEqual([{ id: 'r1', d: '2027-02-14' }]);
+    expect(out.trust.map(p => p.name)).toEqual(['사람 하나', '새 사람']);
   });
 
-  it('내보내기, 초기화, 가져오기 뒤 2027 기록이 그대로 돌아온다(지운 기본 명단은 되살아나지 않는다)', () => {
+  it('내보내기, 초기화, 가져오기 뒤 2027 기록이 그대로 돌아온다(랩과 명단 기록도 같이)', () => {
     const original = used(), text = exportText(original);
     const fresh = freshState('2027-03-16');
     ensureY2027(fresh);
@@ -245,12 +214,12 @@ describe('내보내기와 가져오기', () => {
 
   it('합치기: 같은 id는 가져온 쪽, 없는 건 보탠다. 목표는 가져온 파일에 있는 것만 따른다', () => {
     const base = normalizeY2027({ goals: { media: 150, rap: 6 }, log: { media: [{ id: 'm1', d: '2027-01-03', title: '옛 제목' }, { id: 'm9', d: '2027-03-01' }] },
-      trust: [{ id: 'p1', name: '재현', log: [{ id: 'l0', d: '2027-01-01' }] }, { id: 'p2', name: '완선', log: [] }, { id: 'mine', name: '내가 넣은 사람', log: [] }] });
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l0', d: '2027-01-01' }] }, { id: 'p2', name: '사람 둘', log: [] }, { id: 'mine', name: '내가 넣은 사람', log: [] }] });
     const out = mergeY2027(base, { goals: { media: 120 }, log: { media: [{ id: 'm1', d: '2027-01-04', title: '새 제목' }, { id: 'm2', d: '2027-02-01' }] },
-      trust: [{ id: 'p3', name: '몰디브', log: [] }, { id: 'p1', name: '재현이', log: [{ id: 'l1', d: '2027-02-02' }] }] });
+      trust: [{ id: 'p3', name: '사람 셋', log: [] }, { id: 'p1', name: '사람 하나 새 이름', log: [{ id: 'l1', d: '2027-02-02' }] }] });
     expect(out.goals).toEqual({ media: 120, people: 20, posts: 26, rap: 6 });
     expect(out.log.media).toEqual([{ id: 'm1', d: '2027-01-04', title: '새 제목' }, { id: 'm9', d: '2027-03-01' }, { id: 'm2', d: '2027-02-01' }]);
-    expect(out.trust.map(p => p.name)).toEqual(['몰디브', '재현이', '내가 넣은 사람']); // 완선(p2)은 기록 없는 기본 명단이라 가져온 쪽을 따른다
+    expect(out.trust.map(p => p.name)).toEqual(['사람 셋', '사람 하나 새 이름', '사람 둘', '내가 넣은 사람']); // 가져온 순서가 앞, 이 기기에만 있는 사람은 뒤
     expect(out.trust[1].log.map(e => e.id)).toEqual(['l0', 'l1']);
     expect(base.log.media[0].title).toBe('옛 제목'); // 원본은 안 바뀐다
   });

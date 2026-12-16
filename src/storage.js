@@ -9,7 +9,7 @@
    v2(2026-11-08): e는 그날 실제로 한 운동 슬롯(am, noon, run), plans는 월요일 날짜를 키로 한 주간 시간표,
    exerciseSlotStart는 평일 슬롯이 정상 조건에 들어가는 첫날(처음 연 날). 저장 키는 그대로 두고 필드만 덧붙인다.
    27 담금질(2026-11-09, src/forge.js): bk, wr, stk는 그날 끝낸 책, 글, 종목 제목(문자열), fx는 그날 운동 O(불리언). 판정과 무관.
-   2027 탭(2026-12-16, src/y2027.js): 최상위 y2027(연간 카운터와 신뢰 명단). 판정과 무관하고 검증 대신 고쳐 읽는다.
+   2027 카운터(2026-12-16, src/y2027.js): 최상위 y2027. 판정과 무관하고 검증 대신 고쳐 읽는다.
    없는 기록은 main.js가 시작할 때 빈 값으로 만들고, 가져오기에서는 mergeStates가 합친다. */
 import { HABITS, WEEKLIES, CHECKS, EXERCISE_SLOT, isSlot, mondayOf } from './logic.js';
 import { FORGE_TEXT_KEYS, FORGE_TITLE_MAX } from './forge.js';
