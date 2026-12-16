@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  Y27_COUNTERS, Y27_TRUST_DEFAULT, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
+  Y27, Y27_TODAY, Y27_COUNTERS, Y27_TRUST_DEFAULT, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
   y27GapText, y27PostInfo, y27RapQuarters, y27TrustRows, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal,
   y27TrustAdd, y27TrustRename, y27TrustRemove
 } from '../src/y2027.js';
-import { statusOf, streak, monthFullRate } from '../src/logic.js';
+import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
 
 const FULL = { p: 100, s: 100, t: 20, r: 20, w: null, c: 'o', e: 'am' };
@@ -48,25 +48,29 @@ describe('normalizeY2027 — 고쳐 읽기', () => {
 });
 
 describe('집계와 속도', () => {
-  it('2027-01-01부터 2027-12-31 날짜의 기록만 센다', () => {
+  it('시작일(2026-12-16)부터 2027-12-31 날짜의 기록만 센다', () => {
+    expect([Y27.start, Y27.end, Y27.days]).toEqual(['2026-12-16', '2027-12-31', daysBetween('2026-12-16', '2027-12-31') + 1]);
+    expect(Y27.days).toBe(381);
     const y = normalizeY2027({ log: { media: [
-      { id: '1', d: '2026-12-31' }, { id: '2', d: '2027-01-01' }, { id: '3', d: '2027-12-31' }, { id: '4', d: '2028-01-01' }
+      { id: '1', d: '2026-12-15' }, { id: '2', d: '2026-12-16' }, { id: '3', d: '2027-12-31' }, { id: '4', d: '2028-01-01' }
     ] } });
     expect(y27Count(y, 'media')).toBe(2);
     expect(y.log.media.length).toBe(4);
   });
 
-  it('2026-12-20: 속도 대신 시작까지 D-12', () => {
-    expect(y27Pace(0, 100, '2026-12-20')).toEqual({ phase: 'before', dday: 12 });
-    expect(y27PaceText(0, 100, '개', '2026-12-20')).toBe('시작까지 D-12');
-    expect(y27PaceText(3, 4, '벌스', '2026-12-31')).toBe('시작까지 D-1');
+  it('시작일 전: 속도 대신 시작까지 D-n', () => {
+    expect(y27Pace(0, 100, '2026-12-10')).toEqual({ phase: 'before', dday: 6 });
+    expect(y27PaceText(0, 100, '개', '2026-12-10')).toBe('시작까지 D-6');
+    expect(y27PaceText(3, 4, '벌스', '2026-12-15')).toBe('시작까지 D-1');
   });
 
-  it('2027-03-15: 74일째, 기대치와 연말 예상은 정수 반올림', () => {
-    expect(y27Pace(12, 100, '2027-03-15')).toEqual({ phase: 'run', elapsed: 74, expected: 20, projected: 59, diff: -8 });
-    expect(y27PaceText(12, 100, '개', '2027-03-15')).toBe('지금 속도면 연말 59개, 기대치보다 8개 뒤');
-    expect(y27PaceText(7, 20, '명', '2027-03-15')).toBe('지금 속도면 연말 35명, 기대치보다 3명 앞');
-    expect(y27PaceText(5, 26, '편', '2027-03-15')).toBe('지금 속도면 연말 25편, 기대치와 같음');
+  it('2026-12-20은 5일째, 2027-03-15는 90일째. 기대치와 연말 예상은 381일 기준 정수 반올림', () => {
+    expect(y27Pace(1, 100, '2026-12-20')).toEqual({ phase: 'run', elapsed: 5, expected: 1, projected: 76, diff: 0 });
+    expect(y27PaceText(1, 100, '개', '2026-12-20')).toBe('지금 속도면 연말 76개, 기대치와 같음');
+    expect(y27Pace(12, 100, '2027-03-15')).toEqual({ phase: 'run', elapsed: 90, expected: 24, projected: 51, diff: -12 });
+    expect(y27PaceText(12, 100, '개', '2027-03-15')).toBe('지금 속도면 연말 51개, 기대치보다 12개 뒤');
+    expect(y27PaceText(7, 20, '명', '2027-03-15')).toBe('지금 속도면 연말 30명, 기대치보다 2명 앞');
+    expect(y27PaceText(6, 26, '편', '2027-03-15')).toBe('지금 속도면 연말 25편, 기대치와 같음');
     expect(y27PaceText(0, 4, '벌스', '2027-03-15')).toBe('지금 속도면 연말 0벌스, 기대치보다 1벌스 뒤');
   });
 
@@ -75,9 +79,13 @@ describe('집계와 속도', () => {
   });
 
   it('첫날과 마지막 날, 해가 지난 뒤', () => {
-    expect(y27Pace(1, 100, '2027-01-01')).toMatchObject({ elapsed: 1, expected: 0, projected: 365 });
-    expect(y27Pace(72, 100, '2027-12-31')).toMatchObject({ elapsed: 365, expected: 100, projected: 72, diff: -28 });
+    expect(y27Pace(1, 100, '2026-12-16')).toMatchObject({ elapsed: 1, expected: 0, projected: 381 });
+    expect(y27Pace(72, 100, '2027-12-31')).toMatchObject({ elapsed: 381, expected: 100, projected: 72, diff: -28 });
     expect(y27PaceText(72, 100, '개', '2028-01-02')).toBe('2027 마감, 최종 72개');
+  });
+
+  it('오늘 화면 맨 위 블록에는 독서와 영화, 새로운 사람, 글 셋', () => {
+    expect(Y27_TODAY).toEqual(['media', 'people', 'posts']);
   });
 
   it('문구에 가운뎃점이 없다', () => {
@@ -101,6 +109,8 @@ describe('글과 랩', () => {
   it('분기 네 칸은 2027년 기록이 있는 분기만 채운다', () => {
     const y = normalizeY2027({ log: { rap: [{ id: 'a', d: '2027-03-31' }, { id: 'b', d: '2027-10-01' }, { id: 'c', d: '2026-05-01' }] } });
     expect(y27RapQuarters(y)).toEqual([true, false, false, true]);
+    const dec = normalizeY2027({ log: { rap: [{ id: 'a', d: '2026-12-20' }] } }); // 2026년 12월: 수에는 들어가고 분기 칸은 없다
+    expect([y27Count(dec, 'rap'), y27RapQuarters(dec)]).toEqual([1, [false, false, false, false]]);
   });
 });
 
@@ -139,7 +149,7 @@ describe('기록 바꾸기', () => {
     expect(y27Find(y, 'posts', e.id)).toEqual({ id: e.id, d: '2027-03-15', title: 'NAND 사이클', kind: 'inv', vis: 'ext' });
     y27Patch(y, 'posts', e.id, { text: '', kind: null, vis: 'nope', d: '2027-13-01' });
     expect(y27Find(y, 'posts', e.id)).toEqual({ id: e.id, d: '2027-03-15' });
-    y27Patch(y, 'posts', e.id, { d: '2026-12-30' });
+    y27Patch(y, 'posts', e.id, { d: '2026-12-15' });
     expect(y27Count(y, 'posts')).toBe(0);
     expect(y27Remove(y, 'posts', e.id)).toBe(true);
     expect(y27Remove(y, 'posts', e.id)).toBe(false);

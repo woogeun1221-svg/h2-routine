@@ -783,10 +783,8 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .run-confirm .btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
 .run-del { color: #8FB3FF; }
 
-/* ---------- 2027 탭 (연간 카운터와 신뢰 명단, 2026-12-16) ----------
+/* ---------- 2027 카운터와 신뢰 명단 (2026-12-16, 오늘 화면) ----------
    판정이 아니라 현황판이다. 빨강, 황동, 파랑을 쓰지 않고 면의 밝기와 글자 굵기만으로 구분한다. */
-.tabbar .tab[data-tab="y27"].active svg { stroke: var(--text); }
-.y27-head-note { font-size: 12px; font-weight: 600; color: var(--faint); }
 .y27-cards { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .y27-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .y27-val { flex: 0 0 auto; color: var(--text); }
@@ -884,31 +882,34 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
   .y27-set-btn { padding: 0 10px; font-size: 13px; }
 }
 
-/* 오늘 화면 맨 위의 2027 요약(2026-12-16, 27 담금질 자리). 여기도 판정 색을 쓰지 않는다 */
+/* 오늘 화면 맨 위 블록(27 담금질 자리): 독서와 영화, 새로운 사람, 글 */
 .y27-brief { margin-top: 14px; }
 .y27-brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .y27-brief-title { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }
 .y27-brief-note { margin-left: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--faint); }
-.y27-brief-open {
-  flex: 0 0 auto; min-height: 32px; padding: 6px 0 6px 12px; background: none; border: 0;
-  font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
-}
-.y27-brief-open:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
-.y27-brief-wait { margin-top: 8px; font-size: 15px; font-weight: 700; }
-.y27-brief-goals { margin-top: 3px; font-size: 12px; line-height: 1.6; color: var(--faint); word-break: keep-all; }
 .y27-brows { margin-top: 6px; }
-.y27-brow { padding: 10px 0; border-top: 1px solid var(--line); }
+.y27-brow { padding: 12px 0; border-top: 1px solid var(--line); }
 .y27-brow:first-child { border-top: none; }
 .y27-brow:last-child { padding-bottom: 0; }
 .y27-bline { display: flex; align-items: center; gap: 12px; }
 .y27-bmain { flex: 1 1 auto; min-width: 0; }
 .y27-btop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .y27-bname { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.y27-bname .card-sub { margin-left: 6px; }
 .y27-bval { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--faint); }
 .y27-bval b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .y27-brow .y27-bar { height: 4px; margin-top: 7px; }
 .y27-brow .y27-tick { top: -3px; bottom: -3px; }
-.y27-bgap { margin-top: 6px; font-size: 12px; color: var(--faint); }
-.y27-bplus { flex: 0 0 64px; min-height: 48px; font-size: 16px; font-weight: 700; background: var(--surface3); }
+.y27-bfoot { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.y27-bfoot .y27-pace { margin-top: 0; font-size: 12px; color: var(--faint); }
+.y27-btoggle {
+  flex: 0 0 auto; min-height: 32px; padding: 0 0 0 8px; background: none; border: 0;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; cursor: pointer;
+}
+.y27-btoggle:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
+.y27-brow .y27-extra { margin-top: 0; }
+.y27-bplus { flex: 0 0 64px; min-height: 52px; font-size: 16px; font-weight: 700; background: var(--surface3); }
 .y27-bplus:active { background: var(--line2); }
 .y27-brief .btn:focus-visible { outline-color: var(--muted); }
+/* 아래 접는 칸: 랩 카드와 신뢰 명단 */
+.y27-more .section-head { margin-top: 18px; }

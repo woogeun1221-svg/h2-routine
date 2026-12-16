@@ -1,19 +1,22 @@
-/* 2027 탭(2026-12-16) — 연간 목표 카운터 네 개와 신뢰 명단. 현황판이지 판정이 아니다.
+/* 2027 카운터와 신뢰 명단(2026-12-16) — 연간 목표를 세는 현황판이지 판정이 아니다.
    statusOf, 스트릭, 알림, 봇 요약 어디에도 들어가지 않고, 기록은 days가 아니라 최상위 키 y2027에만 둔다.
+   처음엔 따로 탭이었지만 같은 날 사용자 지시로 탭을 없애고 오늘 화면으로 옮겼다: 독서와 영화, 새로운 사람, 글(Y27_TODAY)은
+   맨 위 블록, 랩과 신뢰 명단은 아래 접는 칸. 시작도 2027-01-01이 아니라 그날(2026-12-16)부터로 당겼다.
    y2027: {
-     goals: { media, people, posts, rap },                      연간 목표(양의 정수)
+     goals: { media, people, posts, rap },                      목표(양의 정수)
      log: { media: [{ id, d, title?, kind? }],                  kind: book | film
             people: [{ id, d, title? }],
             posts: [{ id, d, title?, kind?, vis? }],            kind: inv | misc, vis: ext | int
             rap: [{ id, d, title? }] },
      trust: [{ id, name, log: [{ id, d, memo? }] }]             신뢰 명단과 건넨 날
    }
-   집계는 날짜(d)가 2027-01-01부터 2027-12-31인 기록만 센다. 그 밖 날짜의 기록은 목록에만 남는다.
+   집계는 날짜(d)가 Y27.start(2026-12-16)부터 Y27.end(2027-12-31)인 기록만 센다. 그 밖 날짜의 기록은 목록에만 남는다.
    읽을 때는 고쳐 읽는다(normalizeY2027): 모양이 틀린 항목은 버리고 빠진 값은 기본값으로 채운다.
    이 키 때문에 저장된 루틴 기록 전체가 무효가 되는 일이 없어야 해서 validateState에는 넣지 않았다. */
 import { daysBetween } from './logic.js';
 
-export const Y27 = { start: '2027-01-01', end: '2027-12-31', days: 365 };
+export const Y27 = { start: '2026-12-16', end: '2027-12-31', days: 381 }; // days = 시작일부터 마감일까지(양 끝 포함)
+export const Y27_TODAY = ['media', 'people', 'posts'];                    // 오늘 화면 맨 위 블록에 나오는 카운터
 export const Y27_TEXT_MAX = 200;
 export const Y27_GOAL_MAX = 9999;
 export const Y27_COUNTERS = [
@@ -155,9 +158,9 @@ export function y27Count(y, key) {
   return y.log[key].filter(function (e) { return inY27(e.d); }).length;
 }
 
-/* 속도 — 올해 지난 일수는 오늘을 넣어 센다(1월 1일 = 1일째, 12월 31일 = 365일째).
-   기대치 = 목표 × 지난 일수 / 365, 연말 예상 = 현재 수 ÷ (지난 일수 / 365). 모두 정수로 반올림.
-   phase: before(2027-01-01 전, dday만) | run | after(2027-12-31 뒤). */
+/* 속도 — 지난 일수는 시작일과 오늘을 넣어 센다(2026-12-16 = 1일째, 2027-12-31 = 381일째).
+   기대치 = 목표 × 지난 일수 / 전체 일수, 연말 예상 = 현재 수 ÷ (지난 일수 / 전체 일수). 모두 정수로 반올림.
+   phase: before(시작일 전, dday만) | run | after(2027-12-31 뒤). */
 export function y27Pace(count, goal, today) {
   if (today < Y27.start) return { phase: 'before', dday: daysBetween(today, Y27.start) };
   if (today > Y27.end) return { phase: 'after' };
@@ -189,10 +192,10 @@ export function y27PostInfo(y, today) {
     next: last.kind === 'inv' ? '잡상' : (last.kind === 'misc' ? '투자 글' : null)
   };
 }
-/* 랩 — 2027년 분기 네 칸, 그 분기에 기록이 있으면 true. */
+/* 랩 — 2027년 분기 네 칸, 그 분기에 기록이 있으면 true. 2026년 12월 기록은 수에는 들어가지만 분기 칸은 없다. */
 export function y27RapQuarters(y) {
   var q = [false, false, false, false];
-  y.log.rap.forEach(function (e) { if (inY27(e.d)) q[Math.floor((+e.d.slice(5, 7) - 1) / 3)] = true; });
+  y.log.rap.forEach(function (e) { if (e.d.slice(0, 4) === '2027') q[Math.floor((+e.d.slice(5, 7) - 1) / 3)] = true; });
   return q;
 }
 /* 신뢰 명단 — 마지막으로 건넨 날이 오래된 순(건넨 적 없으면 맨 위), 같으면 명단 순서. */

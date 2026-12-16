@@ -12,7 +12,7 @@ import { renderPlan, renderPlanClock, planDayRange } from './views/plan.js';
 import { renderTrends } from './views/trends.js';
 import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
-import { renderY27, renderY27Brief, closeY27Edit } from './views/y2027.js';
+import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
 import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
@@ -37,7 +37,7 @@ function emptyUndo() {
 var undoStack = emptyUndo();
 var renderedDate = null;
 var viewDate = null;           // null = 오늘. 과거 날짜 기록을 수정 중이면 'YYYY-MM-DD'
-var activeTab = 'today';       // 'today' | 'plan' | 'trends' | 'y27' | 'iron' | 'settings'
+var activeTab = 'today';       // 'today' | 'plan' | 'trends' | 'iron' | 'settings'
 var trendYm = null;            // 추이 화면에서 보고 있는 달 — 진입 시 이번 달로 리셋
 var planOffset = defaultPlanOffset(todayStr()); // 시간표 0=이번 주, 1=다음 주 — 진입과 자정마다 토일이면 다음 주로
 var PLAN_MODE_KEY = 'h2-routine-plan-mode';     // 시간표 보기(주간, 일간)는 이 기기 편의 설정
@@ -297,7 +297,7 @@ function resetGoals() {
   save(); render();
 }
 
-/* ---------- 2027 탭 (연간 카운터와 신뢰 명단) ----------
+/* ---------- 2027 카운터와 신뢰 명단 (오늘 화면) ----------
    state.y2027만 바꾼다. days, 판정, 스트릭과 무관하다. 글 칸(제목, 메모, 이름, 목표 숫자)은 저장만 하고 다시 그리지 않는다. */
 function y27Do(fn, redraw) {
   return function () {
@@ -313,7 +313,7 @@ function y27Handlers() {
     patch: y27Do(y27Patch, true),
     text: y27Do(function (y, scope, id, text) { return y27Patch(y, scope, id, { text: text }); }, false),
     remove: y27Do(y27Remove, true),
-    redraw: render, openTab: function () { switchTab('y27'); }
+    redraw: render
   };
 }
 function y27SettingsHandlers() {
@@ -355,7 +355,7 @@ function removeRun(ds, i) {
   save(); render();
 }
 
-var SCREENS = { today: 'screen-today', plan: 'screen-plan', trends: 'screen-trends', y27: 'screen-y27', iron: 'screen-iron', settings: 'screen-settings' };
+var SCREENS = { today: 'screen-today', plan: 'screen-plan', trends: 'screen-trends', iron: 'screen-iron', settings: 'screen-settings' };
 
 /* ---------- 헬스 탭 (Iron Terminal, React) — 처음 열 때만 지연 로드와 마운트 ----------
    Iron 은 자기 localStorage 키(ironterminal:v1)를 쓰고 루틴 기록과 섞이지 않는다.
@@ -375,7 +375,7 @@ function mountIronTab() {
 
 function switchTab(tab) {
   activeTab = tab;
-  closeY27Edit(); // 2027 기록을 고치던 칸은 화면을 옮기면 닫는다(오늘 화면 요약과 2027 탭이 같은 칸을 쓴다)
+  closeY27Edit(); // 2027 기록을 고치던 칸은 화면을 옮기면 닫는다
   if (tab === 'trends') trendYm = todayStr().slice(0, 7); // 진입할 때마다 이번 달부터
   if (tab === 'plan') { planOffset = defaultPlanOffset(todayStr()); planDay = todayStr(); } // 토일에 열면 다음 주부터
   resetArmed = false;
@@ -420,7 +420,7 @@ function render() {
   if (activeTab === 'today') {
     if (viewDate && viewDate > t) viewDate = null; // 시계가 뒤로 간 경우 방어
     renderToday(state, t, todayHandlers(), targetDay());
-    renderY27Brief(state.y2027, t, y27Handlers()); // 맨 위 2027 요약(27 담금질 자리, 2026-12-16). 판정과 무관
+    renderY27Today(state.y2027, t, y27Handlers()); // 맨 위 2027 카운터 셋, 아래 접는 칸의 랩과 신뢰 명단. 판정과 무관
   } else if (activeTab === 'plan') {
     renderPlan(state, t, planView(), planHandlers());
   } else if (activeTab === 'trends') {
@@ -431,8 +431,6 @@ function render() {
         downloadTextFile(reflectionArchiveText(state, todayStr()), 'h2-reflection-archive-' + todayStr() + '.md', 'text/markdown');
       }
     });
-  } else if (activeTab === 'y27') {
-    renderY27(state.y2027, t, y27Handlers());
   } else if (activeTab === 'iron') {
     renderHealth();
   } else {

@@ -1,11 +1,11 @@
-/* 2027 탭 — 연간 카운터 네 개와 신뢰 명단. 판정이 아니라 현황판이라 정상, 최소, 미달 색을 쓰지 않는다(중립 색과 숫자만).
+/* 오늘 화면의 2027 카운터와 신뢰 명단. 판정이 아니라 현황판이라 정상, 최소, 미달 색을 쓰지 않는다(중립 색과 숫자만).
+   맨 위 블록(#y27Brief)에 독서와 영화, 새로운 사람, 글 세 줄. 아래 접는 칸(#y27More)에 랩 카드(#y27Rap)와 신뢰 명단(#y27Trust).
    y: state.y2027(고쳐 읽은 값), t: 오늘.
    h: { add(scope) → 기록, patch(scope, id, {d, kind, vis}), text(scope, id, 글), remove(scope, id), redraw() }
    add와 text는 저장만 하고 다시 그리지 않는다. +1은 한 번 누르면 저장이 끝나고, 제목과 종류는 그 아래 칸에서 골라도 되고 안 골라도 된다.
-   펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다.
-   renderY27Brief는 오늘 화면 맨 위의 요약(2026-12-16, 27 담금질 자리)이다. 같은 기록, 같은 고치는 칸을 쓴다. h.openTab()으로 2027 탭을 연다. */
+   펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다. */
 import {
-  Y27, Y27_COUNTERS, Y27_TEXT_MAX, inY27, y27Count, y27Pace, y27PaceText, y27GapText, y27PostInfo, y27RapQuarters,
+  Y27, Y27_TODAY, Y27_TEXT_MAX, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27RapQuarters,
   y27Sorted, y27TrustRows, y27Find
 } from '../y2027.js';
 
@@ -24,27 +24,21 @@ function md(ds) { var p = ds.split('-'); return (+p[1]) + '.' + (+p[2]); }
 function ymd(ds) { return ds.slice(2, 4) + '.' + md(ds); }
 function editing(scope) { return ui.edit && ui.edit.scope === scope ? ui.edit : null; }
 
-export function renderY27(y, t, h) {
+/* 기간(Y27.start부터 Y27.end) 밖에서는 블록과 접는 칸을 모두 숨긴다. */
+export function renderY27Today(y, t, h) {
   if (ui.edit && !y27Find(y, ui.edit.scope, ui.edit.id)) ui.edit = null;
-  var note = document.getElementById('y27HeadNote');
-  if (note) note.textContent = headNote(t);
-  var wrap = document.getElementById('y27Counters');
-  if (wrap) {
-    wrap.replaceChildren();
-    Y27_COUNTERS.forEach(function (c) { wrap.appendChild(counterCard(y, t, h, c)); });
-  }
+  var live = t >= Y27.start && t <= Y27.end;
+  var brief = document.getElementById('y27Brief');
+  if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h); }
+  var more = document.getElementById('y27More');
+  if (more) more.hidden = !live;
+  var rap = document.getElementById('y27Rap');
+  if (rap) { rap.replaceChildren(); if (live) rap.appendChild(counterCard(y, t, h, y27Counter('rap'))); }
   var trust = document.getElementById('y27Trust');
-  if (trust) renderTrust(trust, y, t, h);
+  if (trust) { trust.replaceChildren(); if (live) renderTrust(trust, y, t, h); }
 }
 
-function headNote(t) {
-  var p = y27Pace(0, 1, t);
-  if (p.phase === 'before') return '2027.1.1 시작';
-  if (p.phase === 'after') return '마감';
-  return p.elapsed + '일째 / ' + Y27.days + '일';
-}
-
-/* ---------- 카운터 카드 ---------- */
+/* ---------- 카운터 카드 (접는 칸 안의 랩) ---------- */
 function counterCard(y, t, h, c) {
   var scope = c.key, list = y.log[c.key], count = y27Count(y, c.key), goal = y.goals[c.key];
   var pace = y27Pace(count, goal, t), open = !!ui.open[scope], ed = editing(scope);
@@ -84,7 +78,7 @@ function counterCard(y, t, h, c) {
   return card;
 }
 
-/* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리(2027년 안에서만). */
+/* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리. */
 function barEl(count, goal, pace) {
   var bar = el('div', 'y27-bar');
   var fill = el('div', 'y27-fill'); fill.style.width = Math.min(100, goal ? count / goal * 100 : 0) + '%';
@@ -97,51 +91,49 @@ function barEl(count, goal, pace) {
   return bar;
 }
 
-/* ---------- 오늘 화면 맨 위 요약 ----------
-   2027 전에는 시작까지 D-n과 목표만, 2027년에는 카운터 네 줄(현재 수 / 목표, 막대, 기대치와의 차이, +1). 2027이 끝나면 숨긴다. */
-export function renderY27Brief(y, t, h) {
-  var root = document.getElementById('y27Brief');
-  if (!root) return;
-  root.replaceChildren();
-  root.hidden = t > Y27.end;
-  if (root.hidden) return;
-  if (ui.edit && !y27Find(y, ui.edit.scope, ui.edit.id)) ui.edit = null;
-
+/* ---------- 오늘 화면 맨 위 블록 ----------
+   카운터 한 줄 = 이름, 현재 수 / 목표, 막대, 속도 한 줄, +1. '기록 n'을 누르면 그 줄 아래에 목록이 펼쳐진다. */
+function renderBrief(root, y, t, h) {
   var head = el('div', 'y27-brief-head');
   var title = el('div', 'y27-brief-title', '2027');
-  title.appendChild(el('span', 'y27-brief-note num', headNote(t)));
-  var open = btn('y27-brief-open', '전체 →');
-  open.setAttribute('aria-label', '2027 탭 열기');
-  open.addEventListener('click', function () { h.openTab(); });
-  head.append(title, open);
+  title.appendChild(el('span', 'y27-brief-note num', y27Pace(0, 1, t).elapsed + '일째 / ' + Y27.days + '일'));
+  head.appendChild(title);
   root.appendChild(head);
 
-  if (t < Y27.start) {
-    root.appendChild(el('div', 'y27-brief-wait num', '시작까지 D-' + y27Pace(0, 1, t).dday));
-    root.appendChild(el('div', 'y27-brief-goals num', Y27_COUNTERS.map(function (c) {
-      return c.name + ' ' + y.goals[c.key] + c.unit;
-    }).join(' / ')));
-    return;
-  }
   var rows = el('div', 'y27-brows');
-  Y27_COUNTERS.forEach(function (c) {
-    var count = y27Count(y, c.key), goal = y.goals[c.key], pace = y27Pace(count, goal, t);
-    var row = el('div', 'y27-brow'); row.dataset.y27Brief = c.key;
+  Y27_TODAY.forEach(function (key) {
+    var c = y27Counter(key), list = y.log[key], count = y27Count(y, key), goal = y.goals[key];
+    var pace = y27Pace(count, goal, t), open = !!ui.open[key], ed = editing(key);
+    var row = el('div', 'y27-brow'); row.dataset.y27 = key;
+
     var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
+    var name = el('span', 'y27-bname', c.name);
+    if (c.sub) name.appendChild(el('span', 'card-sub', c.sub));
     var val = el('span', 'y27-bval num');
     val.append(el('b', '', String(count)), ' / ' + goal + c.unit);
-    top.append(el('span', 'y27-bname', c.name), val);
-    main.append(top, barEl(count, goal, pace), el('div', 'y27-bgap num', y27GapText(pace.diff, c.unit)));
+    top.append(name, val);
+    var foot = el('div', 'y27-bfoot');
+    var toggle = btn('y27-btoggle num', '기록 ' + list.length + (open ? ' 접기' : ' 보기'));
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.addEventListener('click', function () {
+      ui.open[key] = !open;
+      if (open && ed) ui.edit = null;
+      h.redraw();
+    });
+    foot.append(el('span', 'y27-pace num', y27PaceText(count, goal, c.unit, t)), toggle);
+    main.append(top, barEl(count, goal, pace));
     var plus = btn('btn y27-bplus', '+1');
     plus.setAttribute('aria-label', c.name + ' +1');
     plus.addEventListener('click', function () {
-      var e = h.add(c.key);
-      if (e) ui.edit = { scope: c.key, id: e.id, fresh: true, brief: true };
+      var e = h.add(key);
+      if (e) ui.edit = { scope: key, id: e.id, fresh: true };
       h.redraw();
     });
     line.append(main, plus);
-    row.appendChild(line);
-    if (ui.edit && ui.edit.brief && ui.edit.scope === c.key) row.appendChild(editor(y, h, c.key, c));
+    row.append(line, foot); // 속도 한 줄은 +1 아래까지 폭을 다 쓴다
+    if (key === 'posts') row.appendChild(postLine(y, t));
+    if (ed && !open) row.appendChild(editor(y, h, key, c));
+    if (open) row.appendChild(entryList(y, h, key, list, c));
     rows.appendChild(row);
   });
   root.appendChild(rows);
@@ -177,7 +169,7 @@ function entryList(y, h, scope, list, counter) {
     row.setAttribute('aria-expanded', String(on));
     var text = counter ? e.title : e.memo;
     var out = !!counter && !inY27(e.d);
-    row.appendChild(el('span', 'y27-item-date num', out ? ymd(e.d) : md(e.d)));
+    row.appendChild(el('span', 'y27-item-date num', e.d.slice(0, 4) === '2027' ? md(e.d) : ymd(e.d))); // 2026년 12월 기록은 연도를 붙인다
     row.appendChild(el('span', 'y27-item-title' + (text ? '' : ' none'), text || (counter ? '제목 없음' : '메모 없음')));
     tagsOf(e, counter).forEach(function (tag) { row.appendChild(el('span', 'y27-tag', tag)); });
     if (out) row.appendChild(el('span', 'y27-tag out', '집계 밖'));

@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { renderY27, renderY27Brief, resetY27Ui, closeY27Edit } from '../src/views/y2027.js';
+import { renderY27Today, resetY27Ui, closeY27Edit } from '../src/views/y2027.js';
 import { renderY27Settings, resetY27SettingsUi } from '../src/views/y2027Settings.js';
 import { normalizeY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from '../src/y2027.js';
 
-/* index.html #screen-y27, #screen-settings 의 2027 묶음과 같은 id 골격. 핸들러는 main.js 와 같은 규칙(add, text는 다시 그리지 않음). */
+/* index.html 오늘 화면의 2027 자리(#y27Brief, #y27More)와 설정의 2027 묶음과 같은 id 골격. 핸들러는 main.js 와 같은 규칙(add, text는 다시 그리지 않음). */
 function mount() {
   document.body.innerHTML = `
-    <span id="y27HeadNote"></span><div id="y27Counters"></div><div id="y27Trust"></div>
+    <section id="y27Brief" hidden></section>
+    <details id="y27More" hidden><summary></summary><div id="y27Rap"></div><div id="y27Trust"></div></details>
     <div id="y27GoalRows"></div><div id="y27TrustRows"></div>`;
   resetY27Ui(); resetY27SettingsUi();
 }
@@ -17,114 +18,138 @@ function app(y, t) {
     patch: (scope, id, patch) => { y27Patch(y, scope, id, patch); h.redraw(); },
     text: vi.fn((scope, id, text) => { y27Patch(y, scope, id, { text }); }),
     remove: (scope, id) => { y27Remove(y, scope, id); h.redraw(); },
-    redraw: vi.fn(() => renderY27(y, t, h))
+    redraw: vi.fn(() => renderY27Today(y, t, h))
   };
   h.redraw();
   return h;
 }
-const card = key => document.querySelector(`[data-y27="${key}"]`);
-const text = (key, sel) => card(key).querySelector(sel).textContent;
+const brief = () => document.getElementById('y27Brief');
+const row = key => document.querySelector(`#y27Brief [data-y27="${key}"]`);
+const rap = () => document.querySelector('#y27Rap [data-y27="rap"]');
+const text = (key, sel) => row(key).querySelector(sel).textContent;
 
-describe('2027 탭', () => {
+describe('오늘 화면의 2027', () => {
   beforeEach(mount);
 
-  it('카드 네 장: 현재 수 / 목표, 진행 막대, +1', () => {
+  it('맨 위 블록에 세 줄(독서와 영화, 새로운 사람, 글), 접는 칸에 랩 카드와 신뢰 명단', () => {
     app(normalizeY2027(undefined), '2027-03-15');
-    expect([...document.querySelectorAll('.y27-card')].map(c => c.dataset.y27)).toEqual(['media', 'people', 'posts', 'rap']);
-    expect(text('media', '.y27-val')).toBe('0 / 100개');
-    expect(text('people', '.y27-val')).toBe('0 / 20명');
-    expect(text('posts', '.y27-val')).toBe('0 / 26편');
-    expect(text('rap', '.y27-val')).toBe('0 / 4벌스');
-    expect(document.querySelectorAll('.y27-card .y27-plus').length).toBe(4);
-    expect(document.querySelectorAll('.y27-card .y27-bar').length).toBe(4);
-    expect(document.getElementById('y27HeadNote').textContent).toBe('74일째 / 365일');
+    expect(brief().hidden).toBe(false);
+    expect(document.getElementById('y27More').hidden).toBe(false);
+    expect([...brief().querySelectorAll('.y27-brow')].map(r => r.dataset.y27)).toEqual(['media', 'people', 'posts']);
+    expect([...brief().querySelectorAll('.y27-bname')].map(n => n.textContent)).toEqual(['독서, 영화', '새로운 사람', '글결과물 공유']);
+    expect(text('media', '.y27-bval')).toBe('0 / 100개');
+    expect(text('people', '.y27-bval')).toBe('0 / 20명');
+    expect(text('posts', '.y27-bval')).toBe('0 / 26편');
+    expect(brief().querySelectorAll('.y27-bplus').length).toBe(3);
+    expect(brief().querySelectorAll('.y27-bar').length).toBe(3);
+    expect(brief().querySelector('.y27-brief-note').textContent).toBe('90일째 / 381일');
+    expect(rap().querySelector('.y27-val').textContent).toBe('0 / 4벌스');
+    expect(document.querySelectorAll('#y27Trust .y27-trow').length).toBe(8);
     expect(document.body.textContent).not.toContain('·');
   });
 
-  it('2026-12-20: 카드마다 시작까지 D-12만, 기대치 눈금 없음', () => {
-    app(normalizeY2027(undefined), '2026-12-20');
-    expect([...document.querySelectorAll('.y27-pace')].map(n => n.textContent)).toEqual(Array(4).fill('시작까지 D-12'));
-    expect(document.querySelectorAll('.y27-tick').length).toBe(0);
-    expect(document.getElementById('y27HeadNote').textContent).toBe('2027.1.1 시작');
+  it('지금(2026-12-16)부터 시작: 첫날부터 +1과 속도가 보이고, 그 전과 2027이 끝난 뒤에는 숨는다', () => {
+    const y = normalizeY2027(undefined);
+    app(y, '2026-12-16');
+    expect(brief().hidden).toBe(false);
+    expect(brief().querySelector('.y27-brief-note').textContent).toBe('1일째 / 381일');
+    expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 0개, 기대치와 같음');
+    row('media').querySelector('.y27-bplus').click();
+    expect(y.log.media[0].d).toBe('2026-12-16');
+    expect(text('media', '.y27-bval')).toBe('1 / 100개'); // 2026년 12월 기록도 센다
+    for (const t of ['2026-12-15', '2028-01-01']) {
+      app(y, t);
+      expect(brief().hidden).toBe(true);
+      expect(brief().children.length).toBe(0);
+      expect(document.getElementById('y27More').hidden).toBe(true);
+    }
   });
 
-  it('2027-03-15: 속도 한 줄과 막대', () => {
-    const y = normalizeY2027({ log: { media: Array.from({ length: 12 }, (_, i) => ({ id: 'm' + i, d: '2027-02-' + String(i + 1).padStart(2, '0') })) } });
+  it('2026-12-20과 2027-03-15의 속도 한 줄과 막대', () => {
+    const y = normalizeY2027({ log: { media: [{ id: 'd', d: '2026-12-18' }] } });
+    app(y, '2026-12-20');
+    expect(brief().querySelector('.y27-brief-note').textContent).toBe('5일째 / 381일');
+    expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 76개, 기대치와 같음');
+    for (let i = 0; i < 11; i++) y.log.media.push({ id: 'm' + i, d: '2027-02-' + String(i + 1).padStart(2, '0') });
     app(y, '2027-03-15');
-    expect(text('media', '.y27-val')).toBe('12 / 100개');
-    expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 59개, 기대치보다 8개 뒤');
-    expect(card('media').querySelector('.y27-fill').style.width).toBe('12%');
-    expect(card('media').querySelectorAll('.y27-tick').length).toBe(1);
+    expect(text('media', '.y27-bval')).toBe('12 / 100개');
+    expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 51개, 기대치보다 12개 뒤');
+    expect(row('media').querySelector('.y27-fill').style.width).toBe('12%');
+    expect(row('media').querySelectorAll('.y27-tick').length).toBe(1);
   });
 
   it('+1 한 번으로 오늘 날짜 기록이 저장되고, 입력 없이 끝낼 수 있다', () => {
     const y = normalizeY2027(undefined);
     app(y, '2027-03-15');
-    card('media').querySelector('.y27-plus').click();
-    expect(y.log.media.length).toBe(1);
-    expect(y.log.media[0]).toEqual({ id: y.log.media[0].id, d: '2027-03-15' });
-    expect(text('media', '.y27-val')).toBe('1 / 100개');
-    const edit = card('media').querySelector('.y27-edit');
+    row('media').querySelector('.y27-bplus').click();
+    expect(y.log.media).toEqual([{ id: y.log.media[0].id, d: '2027-03-15' }]);
+    expect(text('media', '.y27-bval')).toBe('1 / 100개');
+    const edit = row('media').querySelector('.y27-edit');
     expect(edit.querySelector('.y27-date').value).toBe('2027-03-15');
     expect(document.activeElement).not.toBe(edit.querySelector('.y27-input')); // 자판을 띄우지 않는다
     edit.querySelector('.y27-done').click();
-    expect(card('media').querySelector('.y27-edit')).toBe(null);
+    expect(row('media').querySelector('.y27-edit')).toBe(null);
     expect(y.log.media.length).toBe(1);
   });
 
   it('제목은 입력 중 다시 그리지 않고 저장, 종류와 공개 범위는 눌러서 고르고 다시 누르면 해제', () => {
     const y = normalizeY2027(undefined);
     const h = app(y, '2027-03-15');
-    card('posts').querySelector('.y27-plus').click();
+    row('posts').querySelector('.y27-bplus').click();
     const draws = h.redraw.mock.calls.length;
-    const inp = card('posts').querySelector('.y27-input');
+    const inp = row('posts').querySelector('.y27-input');
     inp.value = 'NAND 사이클'; inp.dispatchEvent(new Event('input'));
     expect(y.log.posts[0].title).toBe('NAND 사이클');
     expect(h.redraw.mock.calls.length).toBe(draws);
-    card('posts').querySelector('[data-kind="inv"]').click();
-    card('posts').querySelector('[data-vis="ext"]').click();
+    row('posts').querySelector('[data-kind="inv"]').click();
+    row('posts').querySelector('[data-vis="ext"]').click();
     expect(y.log.posts[0]).toMatchObject({ title: 'NAND 사이클', kind: 'inv', vis: 'ext' });
-    expect(card('posts').querySelector('.y27-input').value).toBe('NAND 사이클');
-    expect(card('posts').querySelector('[data-kind="inv"]').getAttribute('aria-pressed')).toBe('true');
-    card('posts').querySelector('[data-kind="inv"]').click();
+    expect(row('posts').querySelector('.y27-input').value).toBe('NAND 사이클');
+    expect(row('posts').querySelector('[data-kind="inv"]').getAttribute('aria-pressed')).toBe('true');
+    row('posts').querySelector('[data-kind="inv"]').click();
     expect(y.log.posts[0].kind).toBe(undefined);
-    expect(card('media').querySelector('.y27-chips')).toBe(null);
-    expect(card('people').querySelector('.y27-edit')).toBe(null);
+    expect(row('people').querySelector('.y27-edit')).toBe(null);
+    closeY27Edit(); h.redraw(); // 화면을 옮기면 고치던 칸이 닫힌다
+    expect(brief().querySelector('.y27-edit')).toBe(null);
+    expect(y.log.posts.length).toBe(1);
   });
 
-  it('카드를 펼치면 기록 목록, 날짜 수정과 개별 삭제', () => {
+  it('기록 n을 누르면 그 줄 아래 목록, 날짜 수정과 개별 삭제', () => {
     const y = normalizeY2027({ log: { media: [
-      { id: 'a', d: '2027-01-05', title: '원칙', kind: 'book' }, { id: 'b', d: '2027-02-01', kind: 'film' }, { id: 'c', d: '2026-12-20', title: '작년 책' }
+      { id: 'a', d: '2027-01-05', title: '원칙', kind: 'book' }, { id: 'b', d: '2027-02-01', kind: 'film' },
+      { id: 'c', d: '2026-12-20', title: '12월 책' }, { id: 'd', d: '2026-12-01', title: '시작 전 책' }
     ] } });
     app(y, '2027-03-15');
-    expect(card('media').querySelector('.y27-list')).toBe(null);
-    expect(text('media', '.y27-toggle')).toBe('기록 3 보기');
-    card('media').querySelector('.y27-toggle').click();
-    const rows = () => [...card('media').querySelectorAll('.y27-item')];
-    expect(rows().map(r => r.dataset.entry)).toEqual(['b', 'a', 'c']);
+    expect(row('media').querySelector('.y27-list')).toBe(null);
+    expect(text('media', '.y27-btoggle')).toBe('기록 4 보기');
+    row('media').querySelector('.y27-btoggle').click();
+    expect(text('media', '.y27-btoggle')).toBe('기록 4 접기');
+    const rows = () => [...row('media').querySelectorAll('.y27-item')];
+    expect(rows().map(r => r.dataset.entry)).toEqual(['b', 'a', 'c', 'd']);
     expect(rows()[0].textContent).toBe('2.1제목 없음영화');
     expect(rows()[1].textContent).toBe('1.5원칙책');
-    expect(rows()[2].textContent).toBe('26.12.20작년 책집계 밖');
-    expect(text('media', '.y27-val')).toBe('2 / 100개');
+    expect(rows()[2].textContent).toBe('26.12.2012월 책');          // 시작일 뒤의 2026년 기록은 집계 안
+    expect(rows()[3].textContent).toBe('26.12.1시작 전 책집계 밖');
+    expect(text('media', '.y27-bval')).toBe('3 / 100개');
 
-    rows()[2].click();
-    const date = card('media').querySelector('.y27-edit .y27-date');
+    rows()[3].click();
+    const date = row('media').querySelector('.y27-edit .y27-date');
     date.value = '2027-01-01'; date.dispatchEvent(new Event('change'));
-    expect(y.log.media.find(e => e.id === 'c').d).toBe('2027-01-01');
-    expect(text('media', '.y27-val')).toBe('3 / 100개');
-    expect(rows()[2].textContent).toBe('1.1작년 책');
+    expect(y.log.media.find(e => e.id === 'd').d).toBe('2027-01-01');
+    expect(text('media', '.y27-bval')).toBe('4 / 100개');
+    expect(rows()[2].textContent).toBe('1.1시작 전 책');
 
-    card('media').querySelector('.y27-edit .y27-del').click();
-    expect(y.log.media.map(e => e.id)).toEqual(['a', 'b']);
-    expect(text('media', '.y27-val')).toBe('2 / 100개');
-    expect(card('media').querySelector('.y27-edit')).toBe(null);
+    row('media').querySelector('.y27-edit .y27-del').click();
+    expect(y.log.media.map(e => e.id)).toEqual(['a', 'b', 'c']);
+    expect(text('media', '.y27-bval')).toBe('3 / 100개');
+    expect(row('media').querySelector('.y27-edit')).toBe(null);
   });
 
   it('글: 마지막 공유 후 n일, 14일을 넘으면 숫자만 강조, 다음 차례', () => {
     const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-03-01', kind: 'inv' }] } });
     app(y, '2027-03-15');
     expect(text('posts', '.y27-gap')).toBe('마지막 공유 후 14일');
-    expect(card('posts').querySelector('.y27-late')).toBe(null);
+    expect(row('posts').querySelector('.y27-late')).toBe(null);
     expect(text('posts', '.y27-next')).toBe('다음 차례: 잡상');
     app(y, '2027-03-16');
     expect(text('posts', '.y27-gap')).toBe('마지막 공유 후 15일');
@@ -135,14 +160,20 @@ describe('2027 탭', () => {
     expect(text('posts', '.y27-next')).toBe('다음 차례: 투자 글');
     app(normalizeY2027(undefined), '2027-03-16');
     expect(text('posts', '.y27-gap')).toBe('아직 공유한 글 없음');
+    expect(row('media').querySelector('.y27-gap')).toBe(null);
   });
 
-  it('랩: 분기 네 칸, 기록이 있는 분기만 채움', () => {
-    app(normalizeY2027({ log: { rap: [{ id: 'a', d: '2027-02-14' }, { id: 'b', d: '2027-08-01' }] } }), '2027-09-01');
-    const cells = [...card('rap').querySelectorAll('.y27-q')];
-    expect(cells.map(c => c.textContent)).toEqual(['1Q', '2Q', '3Q', '4Q']);
-    expect(cells.map(c => c.classList.contains('on'))).toEqual([true, false, true, false]);
-    expect(card('media').querySelector('.y27-quarters')).toBe(null);
+  it('랩 카드: +1, 분기 네 칸은 기록이 있는 분기만 채움', () => {
+    const y = normalizeY2027({ log: { rap: [{ id: 'a', d: '2027-02-14' }, { id: 'b', d: '2027-08-01' }] } });
+    app(y, '2027-09-01');
+    const cells = () => [...rap().querySelectorAll('.y27-q')];
+    expect(cells().map(c => c.textContent)).toEqual(['1Q', '2Q', '3Q', '4Q']);
+    expect(cells().map(c => c.classList.contains('on'))).toEqual([true, false, true, false]);
+    expect(brief().querySelector('.y27-quarters')).toBe(null);
+    rap().querySelector('.y27-plus').click();
+    expect(y.log.rap.length).toBe(3);
+    expect(rap().querySelector('.y27-val').textContent).toBe('3 / 4벌스');
+    expect(rap().querySelector('.y27-edit')).not.toBe(null);
   });
 
   it('신뢰 명단: 오래된 순, 오늘 기록 한 번, 다시 누르면 겹쳐 쌓이지 않고 메모 칸', () => {
@@ -180,66 +211,8 @@ describe('2027 탭', () => {
   it('정상, 최소, 미달 표시 클래스를 쓰지 않는다', () => {
     const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-01-01', kind: 'inv' }], rap: [{ id: 'r', d: '2027-01-02' }] } });
     app(y, '2027-03-15');
-    card('posts').querySelector('.y27-toggle').click();
-    expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .bar-fill, .danger').length).toBe(0);
-  });
-});
-
-describe('오늘 화면 맨 위 2027 요약', () => {
-  beforeEach(() => { document.body.innerHTML = '<section id="y27Brief" hidden></section>'; resetY27Ui(); });
-  function brief(y, t) {
-    const h = {
-      add: scope => y27Add(y, scope, t),
-      patch: (scope, id, patch) => { y27Patch(y, scope, id, patch); h.redraw(); },
-      text: (scope, id, text) => { y27Patch(y, scope, id, { text }); },
-      remove: (scope, id) => { y27Remove(y, scope, id); h.redraw(); },
-      redraw: vi.fn(() => renderY27Brief(y, t, h)), openTab: vi.fn()
-    };
-    h.redraw();
-    return h;
-  }
-  const root = () => document.getElementById('y27Brief');
-  const row = key => root().querySelector(`[data-y27-brief="${key}"]`);
-
-  it('2027 전: 시작까지 D-n과 목표만, +1 없음', () => {
-    brief(normalizeY2027({ goals: { media: 120 } }), '2026-12-20');
-    expect(root().hidden).toBe(false);
-    expect(root().querySelector('.y27-brief-wait').textContent).toBe('시작까지 D-12');
-    expect(root().querySelector('.y27-brief-goals').textContent).toBe('독서, 영화 120개 / 새로운 사람 20명 / 글 26편 / 랩 4벌스');
-    expect(root().querySelectorAll('.y27-bplus').length).toBe(0);
-    expect(root().textContent).not.toContain('·');
-  });
-
-  it('2027년: 네 줄, +1 한 번으로 오늘 날짜 저장, 제목과 종류는 그 줄 아래에서 선택', () => {
-    const y = normalizeY2027({ log: { media: Array.from({ length: 12 }, (_, i) => ({ id: 'm' + i, d: '2027-02-' + String(i + 1).padStart(2, '0') })) } });
-    const h = brief(y, '2027-03-15');
-    expect([...root().querySelectorAll('.y27-brow')].map(r => r.dataset.y27Brief)).toEqual(['media', 'people', 'posts', 'rap']);
-    expect(row('media').querySelector('.y27-bval').textContent).toBe('12 / 100개');
-    expect(row('media').querySelector('.y27-bgap').textContent).toBe('기대치보다 8개 뒤');
-    expect(row('media').querySelectorAll('.y27-tick').length).toBe(1);
-    row('posts').querySelector('.y27-bplus').click();
-    expect(y.log.posts).toEqual([{ id: y.log.posts[0].id, d: '2027-03-15' }]);
-    expect(row('posts').querySelector('.y27-bval').textContent).toBe('1 / 26편');
-    expect(root().querySelectorAll('.y27-edit').length).toBe(1);
-    row('posts').querySelector('[data-kind="misc"]').click();
-    expect(y.log.posts[0].kind).toBe('misc');
-    row('posts').querySelector('.y27-done').click();
-    expect(root().querySelector('.y27-edit')).toBe(null);
-    root().querySelector('.y27-brief-open').click();
-    expect(h.openTab).toHaveBeenCalled();
-    expect(root().querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .bar-fill, .forge-row').length).toBe(0);
-  });
-
-  it('화면을 옮기면 고치던 칸이 닫히고, 2027이 끝나면 숨는다', () => {
-    const y = normalizeY2027(undefined);
-    const h = brief(y, '2027-03-15');
-    row('rap').querySelector('.y27-bplus').click();
-    expect(root().querySelectorAll('.y27-edit').length).toBe(1);
-    closeY27Edit(); h.redraw();
-    expect(root().querySelector('.y27-edit')).toBe(null);
-    expect(y.log.rap.length).toBe(1);
-    brief(y, '2028-01-01');
-    expect(root().hidden).toBe(true);
+    row('posts').querySelector('.y27-btoggle').click();
+    expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .bar-fill, .danger, .forge-row').length).toBe(0);
   });
 });
 
