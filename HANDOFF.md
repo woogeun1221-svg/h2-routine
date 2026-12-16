@@ -24,7 +24,10 @@
 
 ## 남은 일
 
-- 커밋과 배포는 보류(원격 규칙). 사용자가 "배포해"라고 하면 `git add -u` → 커밋 → `git show --stat` 확인 → `npm run deploy` → `git push origin main` → 번들 해시 확인 → `--live-smoke`.
+- 운영 반영(2026-12-16, 사용자 "배포 ㄱㄱ"): 커밋 7884607(`git show --stat`으로 열세 파일 확인), gh-pages 3b0e3ec → 0707fc8, `git push origin main` 822c7e6..7884607.
+  번들 index-DrhJZHgp.js 약 40초 뒤 서빙, sw.js도 새 번들. `--live-smoke` 통과(오류 0, 2027 블록 네 줄과 운동 O, 최근 14일이 블록 바로 아래). 화면 `/private/tmp/h2-routine-qa/production-today-390.png`.
+- 사용자 아이폰 확인: 홈 화면 앱을 다시 열면 2027 블록 맨 아래에 운동 줄, 그 아래에 최근 14일.
+- 사용자 답 대기: 최근 14일을 날짜 바로 아래 맨 위로 더 올릴지, 폰에 저장된 랩과 명단 기록까지 지울지.
 
 ---
 
