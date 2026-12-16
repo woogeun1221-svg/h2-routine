@@ -168,12 +168,15 @@ export function y27Pace(count, goal, today) {
     projected: Math.round(count * Y27.days / elapsed), diff: count - expected
   };
 }
+/* 기대치와의 차이 한마디 — 오늘 화면 요약은 이것만, 2027 탭은 연말 예상과 함께 쓴다. */
+export function y27GapText(diff, unit) {
+  return diff === 0 ? '기대치와 같음' : '기대치보다 ' + Math.abs(diff) + unit + (diff < 0 ? ' 뒤' : ' 앞');
+}
 export function y27PaceText(count, goal, unit, today) {
   var p = y27Pace(count, goal, today);
   if (p.phase === 'before') return '시작까지 D-' + p.dday;
   if (p.phase === 'after') return '2027 마감, 최종 ' + count + unit;
-  var gap = p.diff === 0 ? '기대치와 같음' : '기대치보다 ' + Math.abs(p.diff) + unit + (p.diff < 0 ? ' 뒤' : ' 앞');
-  return '지금 속도면 연말 ' + p.projected + unit + ', ' + gap;
+  return '지금 속도면 연말 ' + p.projected + unit + ', ' + y27GapText(p.diff, unit);
 }
 
 /* 글 — 마지막 공유 뒤 지난 일수와 다음 차례(마지막 글 종류의 반대). 오늘 뒤 날짜로 적힌 글은 아직 공유 전으로 본다. */

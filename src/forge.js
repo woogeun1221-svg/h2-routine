@@ -2,10 +2,12 @@
    statusOf, 스트릭, 알림, 봇 요약에는 들어가지 않는다(루틴 판정은 그대로). 오늘 화면 맨 위 블록과 자기 집계만 쓴다.
    기간은 선언된 약속이라 활성일(처음 연 날) 대신 고정 날짜다. 주는 시작일(월요일)부터 7일, 격주는 14일 단위.
    기록은 완료한 날의 day 필드에 남긴다: bk(읽은 책), wr(쓴 글), stk(본 종목)는 제목 문자열, fx는 운동 O(불리언).
-   운동은 fx가 아니어도 그날 운동 슬롯(e)이나 런닝(runs)을 기록했으면 한 것으로 본다(주말 포함, logic.exercisedOn). */
+   운동은 fx가 아니어도 그날 운동 슬롯(e)이나 런닝(runs)을 기록했으면 한 것으로 본다(주말 포함, logic.exercisedOn).
+   2026-12-16 접음(closed): 오늘 화면 블록은 없앴고 그 자리에 2027 요약이 들어갔다. 기록(bk, wr, stk, fx)은 그대로 두고,
+   추이의 장부는 접은 날까지만 판정한 보관용으로 남긴다. 접은 뒤의 구간은 미달로 세지 않는다. */
 import { getDay, shift, daysBetween, exercisedOn } from './logic.js';
 
-export const FORGE = { name: '27 담금질', sub: '2027년을 위한 기준 올리기', start: '2026-11-09', end: '2026-12-31' };
+export const FORGE = { name: '27 담금질', sub: '2027년을 위한 기준 올리기', start: '2026-11-09', end: '2026-12-31', closed: '2026-12-16' };
 export const FORGE_ITEMS = [
   { key: 'bk',  name: '독서',   goal: '주 1권',    span: 7,  ask: '읽은 책 제목', unit: '권' },
   { key: 'wr',  name: '글쓰기', goal: '2주 1편',   span: 14, ask: '쓴 글 제목',   unit: '편' },

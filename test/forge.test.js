@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { FORGE, FORGE_ITEMS, forgeItem, forgeWindows, forgeWindowOf, forgeMark, forgeItemStatus, forgeActive } from '../src/forge.js';
 import { statusOf } from '../src/logic.js';
 import { validateState, mergeStates } from '../src/storage.js';
-import { renderForge } from '../src/views/forge.js';
 
 const base = (days = {}) => ({ startDate: '2026-07-01', days });
 
@@ -78,65 +77,6 @@ describe('27 담금질 저장', () => {
   });
 });
 
-describe('27 담금질 블록 DOM', () => {
-  beforeEach(() => { document.body.innerHTML = '<section id="forgeBlock" hidden></section>'; });
-
-  it('기간 안에서 네 줄, D-day, 기록 버튼 동작', () => {
-    const setForge = vi.fn();
-    const s = base({ '2026-11-10': { bk: '원칙', fx: true } });
-    renderForge(s, '2026-11-10', { setForge }, '2026-11-10');
-    const root = document.getElementById('forgeBlock');
-    expect(root.hidden).toBe(false);
-    expect(root.querySelectorAll('.forge-row').length).toBe(FORGE_ITEMS.length);
-    expect(root.querySelector('.forge-dday b').textContent).toBe('D-51');
-    expect(root.querySelector('[data-forge="bk"] .forge-status').textContent).toBe('11.9–11.15, 원칙');
-    expect(root.querySelector('[data-forge="bk"] .forge-btn').textContent).toBe('기록됨');
-    expect(root.querySelector('[data-forge="wr"] .forge-status').textContent).toBe('11.9–11.22, 일요일까지 1편.');
-    expect(root.querySelectorAll('[data-forge="fx"] .ft').length).toBe(53);
-
-    const prompt = vi.fn(), confirm = vi.fn();
-    vi.stubGlobal('prompt', prompt); vi.stubGlobal('confirm', confirm);
-    root.querySelector('[data-forge="stk"] .forge-btn').click();       // 줄 안 입력칸
-    const inp = root.querySelector('[data-forge="stk"] .forge-input');
-    expect(document.activeElement).toBe(inp);
-    inp.value = '  TSMC  ';
-    root.querySelector('[data-forge="stk"] .forge-save').click();
-    expect(setForge).toHaveBeenCalledWith('stk', 'TSMC');
-    root.querySelector('[data-forge="wr"] .forge-btn').click();         // 다른 줄을 열면 앞의 패널은 닫힌다
-    expect(root.querySelectorAll('.forge-panel').length).toBe(1);
-    root.querySelector('[data-forge="wr"] .forge-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(setForge).toHaveBeenCalledWith('wr', '완료');                // 빈 제목은 '완료'
-    root.querySelector('[data-forge="wr"] .forge-cancel').click();
-    expect(root.querySelectorAll('.forge-panel').length).toBe(0);
-    root.querySelector('[data-forge="fx"] .forge-btn').click();
-    expect(setForge).toHaveBeenCalledWith('fx', null);
-    root.querySelector('[data-forge="bk"] .forge-btn').click();         // 지우기는 확인 패널
-    expect(root.querySelector('[data-forge="bk"] .forge-ask').textContent).toContain('원칙');
-    root.querySelector('[data-forge="bk"] .forge-del').click();
-    expect(setForge).toHaveBeenCalledWith('bk', null);
-    expect(prompt).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
-  it('운동 슬롯을 기록한 날은 운동 버튼이 잠긴 완료', () => {
-    renderForge(base({ '2026-11-10': { e: 'am' } }), '2026-11-10', { setForge: vi.fn() }, '2026-11-10');
-    const b = document.querySelector('[data-forge="fx"] .forge-btn');
-    expect(b.disabled).toBe(true);
-    expect(b.textContent).toBe('슬롯 완료');
-  });
-  it('운동 줄의 런닝 기록 바로가기', () => {
-    const openRun = vi.fn();
-    renderForge(base({}), '2026-11-10', { setForge: vi.fn(), openRun }, '2026-11-10');
-    document.querySelector('[data-forge="fx"] .forge-link').click();
-    expect(openRun).toHaveBeenCalled();
-    renderForge(base({ '2026-11-10': { runs: [{ km: 3 }] } }), '2026-11-10', { setForge: vi.fn(), openRun }, '2026-11-10');
-    expect(document.querySelector('[data-forge="fx"] .forge-link')).toBe(null);   // 이미 뛴 날은 숨김
-  });
-  it('기간 밖 날짜에선 숨긴다', () => {
-    renderForge(base({}), '2026-11-08', { setForge: vi.fn() }, '2026-11-08');
-    expect(document.getElementById('forgeBlock').hidden).toBe(true);
-  });
-});
-
 describe('추이 화면 담금질 장부', () => {
   beforeEach(() => { document.body.innerHTML = '<section id="forgeTrends" hidden></section>'; });
   it('항목별 달성률은 끝난 구간 기준, 기록 목록은 최신 먼저, 운동은 출처별', async () => {
@@ -161,5 +101,28 @@ describe('추이 화면 담금질 장부', () => {
     const { renderForgeTrends } = await import('../src/views/forgeTrends.js');
     renderForgeTrends(base({}), '2026-11-08');
     expect(document.getElementById('forgeTrends').hidden).toBe(true);
+  });
+  it('2026-12-16에 접은 뒤: 판정은 접은 날에서 멈추고 기록은 남는다, 접는 칸도 같이 보인다', async () => {
+    const { renderForgeTrends, forgeItemSummary } = await import('../src/views/forgeTrends.js');
+    expect(FORGE.closed).toBe('2026-12-16');
+    document.body.innerHTML = '<details id="forgeFold" hidden><summary></summary><section id="forgeTrends" hidden></section></details>';
+    const s = base({ '2026-11-10': { bk: '원칙' }, '2026-12-01': { bk: '돈의 심리학' } });
+    const onClose = forgeItemSummary(s, forgeItem('bk'), '2026-12-16');
+    for (const t of ['2026-12-17', '2026-12-31', '2027-03-15']) {
+      const later = forgeItemSummary(s, forgeItem('bk'), t);
+      expect([later.status.doneN, later.status.missN, later.rate]).toEqual([onClose.status.doneN, onClose.status.missN, onClose.rate]);
+    }
+    expect([onClose.status.doneN, onClose.status.missN]).toEqual([2, 3]); // 11.9~12.13 다섯 주, 12.14 주부터는 세지 않는다
+    renderForgeTrends(s, '2027-03-15');
+    const root = document.getElementById('forgeTrends');
+    expect(document.getElementById('forgeFold').hidden).toBe(false);
+    expect(root.querySelector('.forge-dday b').textContent).toBe('종료');
+    expect(root.querySelector('.forge-dday small').textContent).toBe('12.16에 접음');
+    expect(root.querySelector('.forge-sub').textContent).toBe('11.9–12.16, 38일');
+    expect(root.querySelector('[data-forge="bk"] .ft-counts').textContent).toBe('완료 2주, 미달 3주');
+    expect([...root.querySelectorAll('[data-forge="bk"] .ft-log b')].map(b => b.textContent)).toEqual(['돈의 심리학', '원칙']);
+    expect(root.querySelectorAll('.ft.cur').length).toBe(0);
+    renderForgeTrends(base({}), '2026-11-08');
+    expect(document.getElementById('forgeFold').hidden).toBe(true);
   });
 });

@@ -2,14 +2,16 @@
    y: state.y2027(고쳐 읽은 값), t: 오늘.
    h: { add(scope) → 기록, patch(scope, id, {d, kind, vis}), text(scope, id, 글), remove(scope, id), redraw() }
    add와 text는 저장만 하고 다시 그리지 않는다. +1은 한 번 누르면 저장이 끝나고, 제목과 종류는 그 아래 칸에서 골라도 되고 안 골라도 된다.
-   펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다. */
+   펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다.
+   renderY27Brief는 오늘 화면 맨 위의 요약(2026-12-16, 27 담금질 자리)이다. 같은 기록, 같은 고치는 칸을 쓴다. h.openTab()으로 2027 탭을 연다. */
 import {
-  Y27, Y27_COUNTERS, Y27_TEXT_MAX, inY27, y27Count, y27Pace, y27PaceText, y27PostInfo, y27RapQuarters,
+  Y27, Y27_COUNTERS, Y27_TEXT_MAX, inY27, y27Count, y27Pace, y27PaceText, y27GapText, y27PostInfo, y27RapQuarters,
   y27Sorted, y27TrustRows, y27Find
 } from '../y2027.js';
 
 var ui = { open: {}, edit: null };
 export function resetY27Ui() { ui = { open: {}, edit: null }; }
+export function closeY27Edit() { ui.edit = null; }
 
 function el(tag, cls, text) {
   var n = document.createElement(tag);
@@ -55,16 +57,7 @@ function counterCard(y, t, h, c) {
   val.append(el('b', '', String(count)), el('span', 'of', ' / ' + goal + c.unit));
   top.append(name, val);
 
-  var bar = el('div', 'y27-bar');
-  var fill = el('div', 'y27-fill'); fill.style.width = Math.min(100, goal ? count / goal * 100 : 0) + '%';
-  bar.appendChild(fill);
-  if (pace.phase === 'run') { // 오늘까지의 기대치 자리
-    var tick = el('i', 'y27-tick'); tick.style.left = Math.min(100, pace.elapsed / Y27.days * 100) + '%';
-    bar.appendChild(tick);
-  }
-  bar.setAttribute('aria-hidden', 'true');
-
-  card.append(top, bar, el('div', 'y27-pace num', y27PaceText(count, goal, c.unit, t)));
+  card.append(top, barEl(count, goal, pace), el('div', 'y27-pace num', y27PaceText(count, goal, c.unit, t)));
   if (c.key === 'posts') card.appendChild(postLine(y, t));
   if (c.key === 'rap') card.appendChild(rapQuarters(y));
 
@@ -89,6 +82,69 @@ function counterCard(y, t, h, c) {
   if (ed && !open) card.appendChild(editor(y, h, scope, c));
   if (open) card.appendChild(entryList(y, h, scope, list, c));
   return card;
+}
+
+/* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리(2027년 안에서만). */
+function barEl(count, goal, pace) {
+  var bar = el('div', 'y27-bar');
+  var fill = el('div', 'y27-fill'); fill.style.width = Math.min(100, goal ? count / goal * 100 : 0) + '%';
+  bar.appendChild(fill);
+  if (pace.phase === 'run') {
+    var tick = el('i', 'y27-tick'); tick.style.left = Math.min(100, pace.elapsed / Y27.days * 100) + '%';
+    bar.appendChild(tick);
+  }
+  bar.setAttribute('aria-hidden', 'true');
+  return bar;
+}
+
+/* ---------- 오늘 화면 맨 위 요약 ----------
+   2027 전에는 시작까지 D-n과 목표만, 2027년에는 카운터 네 줄(현재 수 / 목표, 막대, 기대치와의 차이, +1). 2027이 끝나면 숨긴다. */
+export function renderY27Brief(y, t, h) {
+  var root = document.getElementById('y27Brief');
+  if (!root) return;
+  root.replaceChildren();
+  root.hidden = t > Y27.end;
+  if (root.hidden) return;
+  if (ui.edit && !y27Find(y, ui.edit.scope, ui.edit.id)) ui.edit = null;
+
+  var head = el('div', 'y27-brief-head');
+  var title = el('div', 'y27-brief-title', '2027');
+  title.appendChild(el('span', 'y27-brief-note num', headNote(t)));
+  var open = btn('y27-brief-open', '전체 →');
+  open.setAttribute('aria-label', '2027 탭 열기');
+  open.addEventListener('click', function () { h.openTab(); });
+  head.append(title, open);
+  root.appendChild(head);
+
+  if (t < Y27.start) {
+    root.appendChild(el('div', 'y27-brief-wait num', '시작까지 D-' + y27Pace(0, 1, t).dday));
+    root.appendChild(el('div', 'y27-brief-goals num', Y27_COUNTERS.map(function (c) {
+      return c.name + ' ' + y.goals[c.key] + c.unit;
+    }).join(' / ')));
+    return;
+  }
+  var rows = el('div', 'y27-brows');
+  Y27_COUNTERS.forEach(function (c) {
+    var count = y27Count(y, c.key), goal = y.goals[c.key], pace = y27Pace(count, goal, t);
+    var row = el('div', 'y27-brow'); row.dataset.y27Brief = c.key;
+    var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
+    var val = el('span', 'y27-bval num');
+    val.append(el('b', '', String(count)), ' / ' + goal + c.unit);
+    top.append(el('span', 'y27-bname', c.name), val);
+    main.append(top, barEl(count, goal, pace), el('div', 'y27-bgap num', y27GapText(pace.diff, c.unit)));
+    var plus = btn('btn y27-bplus', '+1');
+    plus.setAttribute('aria-label', c.name + ' +1');
+    plus.addEventListener('click', function () {
+      var e = h.add(c.key);
+      if (e) ui.edit = { scope: c.key, id: e.id, fresh: true, brief: true };
+      h.redraw();
+    });
+    line.append(main, plus);
+    row.appendChild(line);
+    if (ui.edit && ui.edit.brief && ui.edit.scope === c.key) row.appendChild(editor(y, h, c.key, c));
+    rows.appendChild(row);
+  });
+  root.appendChild(rows);
 }
 
 /* 글: 마지막 공유 뒤 며칠. 14일을 넘으면 숫자만 굵고 밝게(색은 그대로 중립). 다음 차례는 마지막 글 종류의 반대. */

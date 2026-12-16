@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   Y27_COUNTERS, Y27_TRUST_DEFAULT, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
-  y27PostInfo, y27RapQuarters, y27TrustRows, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal,
+  y27GapText, y27PostInfo, y27RapQuarters, y27TrustRows, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal,
   y27TrustAdd, y27TrustRename, y27TrustRemove
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate } from '../src/logic.js';
@@ -68,6 +68,10 @@ describe('집계와 속도', () => {
     expect(y27PaceText(7, 20, '명', '2027-03-15')).toBe('지금 속도면 연말 35명, 기대치보다 3명 앞');
     expect(y27PaceText(5, 26, '편', '2027-03-15')).toBe('지금 속도면 연말 25편, 기대치와 같음');
     expect(y27PaceText(0, 4, '벌스', '2027-03-15')).toBe('지금 속도면 연말 0벌스, 기대치보다 1벌스 뒤');
+  });
+
+  it('기대치와의 차이 한마디', () => {
+    expect([y27GapText(-8, '개'), y27GapText(3, '명'), y27GapText(0, '편')]).toEqual(['기대치보다 8개 뒤', '기대치보다 3명 앞', '기대치와 같음']);
   });
 
   it('첫날과 마지막 날, 해가 지난 뒤', () => {

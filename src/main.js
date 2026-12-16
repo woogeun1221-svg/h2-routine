@@ -12,7 +12,7 @@ import { renderPlan, renderPlanClock, planDayRange } from './views/plan.js';
 import { renderTrends } from './views/trends.js';
 import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
-import { renderY27 } from './views/y2027.js';
+import { renderY27, renderY27Brief, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
 import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
@@ -197,13 +197,6 @@ function toggleCheck(key, v) {
   save(); render();
 }
 /* 운동 슬롯(e) — 실제로 한 슬롯을 누르면 완료, 같은 슬롯을 다시 누르면 취소. 계획과 달라도 그대로 기록한다. */
-/* 27 담금질 기록 — 보는 날에 쓴다. 글 항목은 제목 문자열, 운동은 true. null이면 지운다. 판정과 무관하다. */
-function setForge(key, value) {
-  var d = ensureDay(targetDay());
-  if (value === null || value === undefined || value === false) delete d[key];
-  else d[key] = value;
-  save(); render();
-}
 function toggleSlot(slot) {
   if (!isSlot(slot) && slot !== 'off') return; // off = 오늘 운동 안 함
   var t = targetDay();
@@ -320,7 +313,7 @@ function y27Handlers() {
     patch: y27Do(y27Patch, true),
     text: y27Do(function (y, scope, id, text) { return y27Patch(y, scope, id, { text: text }); }, false),
     remove: y27Do(y27Remove, true),
-    redraw: render
+    redraw: render, openTab: function () { switchTab('y27'); }
   };
 }
 function y27SettingsHandlers() {
@@ -349,7 +342,6 @@ function renderHealth() {
   if (healthMode === 'gym') mountIronTab();
   else renderRun(state, todayStr(), { addRun: addRun, removeRun: removeRun });
 }
-function openRun() { healthMode = 'run'; try { localStorage.setItem(HEALTH_MODE_KEY, healthMode); } catch (e) {} switchTab('iron'); }
 function addRun(ds, run) {
   var d = ensureDay(ds);
   d.runs = (Array.isArray(d.runs) ? d.runs : []).concat([run]);
@@ -383,6 +375,7 @@ function mountIronTab() {
 
 function switchTab(tab) {
   activeTab = tab;
+  closeY27Edit(); // 2027 기록을 고치던 칸은 화면을 옮기면 닫는다(오늘 화면 요약과 2027 탭이 같은 칸을 쓴다)
   if (tab === 'trends') trendYm = todayStr().slice(0, 7); // 진입할 때마다 이번 달부터
   if (tab === 'plan') { planOffset = defaultPlanOffset(todayStr()); planDay = todayStr(); } // 토일에 열면 다음 주부터
   resetArmed = false;
@@ -392,7 +385,7 @@ function switchTab(tab) {
 
 function todayHandlers() {
   return {
-    addVal: addVal, undoVal: undoVal, setDirect: setDirect, toggleW: toggleW, toggleCheck: toggleCheck, setForge: setForge, openRun: openRun,
+    addVal: addVal, undoVal: undoVal, setDirect: setDirect, toggleW: toggleW, toggleCheck: toggleCheck,
     setReflection: setReflection, setReflectionReason: setReflectionReason,
     toggleWeekly: toggleWeekly, toggleSlot: toggleSlot, selectDay: selectDay, undoStack: undoStack
   };
@@ -427,6 +420,7 @@ function render() {
   if (activeTab === 'today') {
     if (viewDate && viewDate > t) viewDate = null; // 시계가 뒤로 간 경우 방어
     renderToday(state, t, todayHandlers(), targetDay());
+    renderY27Brief(state.y2027, t, y27Handlers()); // 맨 위 2027 요약(27 담금질 자리, 2026-12-16). 판정과 무관
   } else if (activeTab === 'plan') {
     renderPlan(state, t, planView(), planHandlers());
   } else if (activeTab === 'trends') {

@@ -35,8 +35,8 @@
         <button class="btn" id="todayBtn">오늘로</button>
       </div>
 
-      <!-- 27 담금질(사이드 프로젝트, 루틴 판정과 별개): 오늘 화면 맨 위. #cards 밖에 둔다 -->
-      <section id="forgeBlock" class="card forge-card" aria-label="27 담금질" hidden></section>
+      <!-- 2027 요약(연간 카운터, 루틴 판정과 별개): 오늘 화면 맨 위. 2026-12-16에 27 담금질 블록 자리로 들어왔다. #cards 밖에 둔다 -->
+      <section id="y27Brief" class="card y27-brief" aria-label="2027" hidden></section>
 
       <section id="reflection" class="card reflection-card" aria-label="하루 만족도"></section>
 
@@ -114,7 +114,6 @@
 
     <!-- ================= 추이 ================= -->
     <div id="screen-trends" style="display:none">
-      <section id="forgeTrends" class="card forge-card forge-trends" aria-label="27 담금질 장부" hidden></section>
       <section id="reflectionHistory" class="reflection-history" aria-label="하루 만족도 기록"></section>
       <div class="cal-section">
         <div class="strip-head">
@@ -174,6 +173,12 @@
         </div>
         <div class="table-note">슬롯 = 운동 슬롯을 한 평일 / 슬롯 조건이 있던 평일(시간표 시작일부터). 송은 X = 송은 X 일수.</div>
       </div>
+
+      <!-- 27 담금질(2026-12-16 접음): 기록 보관용 장부. 접은 날까지만 판정한다 -->
+      <details id="forgeFold" class="archive-fold" hidden>
+        <summary><span>27 담금질 장부</span><small>12.16에 접음, 기록 보관</small></summary>
+        <section id="forgeTrends" class="card forge-card forge-trends" aria-label="27 담금질 장부" hidden></section>
+      </details>
 
       <details id="archiveFold" class="archive-fold">
         <summary><span>X 사유 아카이브</span><small>검색, 월별 보기, 내보내기</small></summary>

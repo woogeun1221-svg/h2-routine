@@ -654,8 +654,8 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
   .slot-tag { right: 3px; }
 }
 
-/* ---------- 27 담금질 (사이드 프로젝트, 오늘 화면 맨 위) ----------
-   달군 쇠 느낌의 위쪽 띠 하나만 더하고 나머지는 색 규칙 그대로: 완료 빨강, 미달 파랑, 마감일 황동. */
+/* ---------- 27 담금질 장부 (2026-12-16 접음, 추이 맨 아래 접는 칸의 보관용) ----------
+   달군 쇠 느낌의 위쪽 띠 하나만 더하고 나머지는 색 규칙 그대로: 완료 빨강, 미달 파랑. 오늘 화면 블록의 규칙은 지웠다. */
 .forge-card {
   margin-top: 14px; position: relative; overflow: hidden;
   background: linear-gradient(180deg, rgba(239,75,66,.07), rgba(239,75,66,0) 90px), var(--surface);
@@ -675,22 +675,13 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .forge-rows { margin-top: 12px; display: flex; flex-direction: column; }
 .forge-row { padding: 11px 0 12px; border-top: 1px solid var(--line); }
 .forge-row:first-child { border-top: none; padding-top: 4px; }
-.forge-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.forge-main { min-width: 0; flex: 1; }
 .forge-line { display: flex; align-items: baseline; gap: 8px; }
 .forge-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
 .forge-goal { font-size: 12px; font-weight: 500; color: var(--faint); }
-.forge-score { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
 .forge-status {
   margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--muted);
   word-break: keep-all; overflow-wrap: anywhere;
 }
-.forge-row.phase-done .forge-status { color: var(--text); }
-.forge-row.phase-last .forge-status { color: var(--brass); }
-.forge-btn {
-  flex: 0 0 auto; min-width: 76px; min-height: 44px; padding: 0 14px; font-size: 14px;
-}
-.forge-btn:disabled { opacity: 1; }
 .forge-track { display: flex; gap: 4px; margin-top: 9px; }
 .forge-track .ft { flex: 1; height: 6px; border-radius: 3px; background: var(--surface3); }
 .forge-track.dense { gap: 2px; }
@@ -787,16 +778,6 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 }
 
 .ft-note { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--faint); word-break: keep-all; }
-.forge-panel { display: flex; align-items: center; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
-.forge-input {
-  flex: 1 1 140px; min-width: 0; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--text);
-  background: var(--surface2); border: 1px solid var(--line2); border-radius: 12px;
-}
-.forge-input:focus { outline: none; border-color: var(--red-line); }
-.forge-ask { flex: 1 1 140px; min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.forge-panel .btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
-.forge-del { color: #8FB3FF; }
-.forge-link { margin-top: 4px; padding: 6px 0; min-height: 32px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--brass); cursor: pointer; }
 .run-confirm { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .run-confirm span { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .run-confirm .btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
@@ -902,3 +883,32 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
   .y27-tbtn { padding: 0 10px; font-size: 13px; }
   .y27-set-btn { padding: 0 10px; font-size: 13px; }
 }
+
+/* 오늘 화면 맨 위의 2027 요약(2026-12-16, 27 담금질 자리). 여기도 판정 색을 쓰지 않는다 */
+.y27-brief { margin-top: 14px; }
+.y27-brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.y27-brief-title { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }
+.y27-brief-note { margin-left: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--faint); }
+.y27-brief-open {
+  flex: 0 0 auto; min-height: 32px; padding: 6px 0 6px 12px; background: none; border: 0;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.y27-brief-open:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
+.y27-brief-wait { margin-top: 8px; font-size: 15px; font-weight: 700; }
+.y27-brief-goals { margin-top: 3px; font-size: 12px; line-height: 1.6; color: var(--faint); word-break: keep-all; }
+.y27-brows { margin-top: 6px; }
+.y27-brow { padding: 10px 0; border-top: 1px solid var(--line); }
+.y27-brow:first-child { border-top: none; }
+.y27-brow:last-child { padding-bottom: 0; }
+.y27-bline { display: flex; align-items: center; gap: 12px; }
+.y27-bmain { flex: 1 1 auto; min-width: 0; }
+.y27-btop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.y27-bname { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.y27-bval { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--faint); }
+.y27-bval b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.y27-brow .y27-bar { height: 4px; margin-top: 7px; }
+.y27-brow .y27-tick { top: -3px; bottom: -3px; }
+.y27-bgap { margin-top: 6px; font-size: 12px; color: var(--faint); }
+.y27-bplus { flex: 0 0 64px; min-height: 48px; font-size: 16px; font-weight: 700; background: var(--surface3); }
+.y27-bplus:active { background: var(--line2); }
+.y27-brief .btn:focus-visible { outline-color: var(--muted); }
