@@ -97,6 +97,16 @@ describe('추이 화면 담금질 장부', () => {
     expect(root.querySelector('[data-forge="fx"] .ft-counts').textContent).toContain('슬롯 1일, 런닝 1일, 직접 1일');
     expect(root.querySelector('[data-forge="wr"] .forge-rate').textContent).toBe('—');
   });
+  it('접은 날 뒤에 누른 운동 O(2027 블록의 운동 줄)는 보관용 장부를 바꾸지 않는다', async () => {
+    const { forgeItemSummary } = await import('../src/views/forgeTrends.js');
+    const kept = { '2026-11-10': { fx: true }, '2026-12-16': { fx: true } };
+    const before = forgeItemSummary(base(kept), forgeItem('fx'), '2027-03-15');
+    const after = forgeItemSummary(base({ ...kept, '2026-12-17': { fx: true }, '2026-12-25': { e: 'am' }, '2026-12-31': { runs: [{ km: 5, min: 30 }] } }),
+      forgeItem('fx'), '2027-03-15');
+    expect([after.status.doneN, after.status.missN, after.status.count, after.rate]).toEqual([before.status.doneN, before.status.missN, before.status.count, before.rate]);
+    expect(before.status.doneN).toBe(2); // 접은 날(12.16)에 누른 O까지는 장부에 들어간다
+    expect(after.entries.map(e => e.ds)).toEqual(before.entries.map(e => e.ds));
+  });
   it('시작 전엔 숨긴다', async () => {
     const { renderForgeTrends } = await import('../src/views/forgeTrends.js');
     renderForgeTrends(base({}), '2026-11-08');

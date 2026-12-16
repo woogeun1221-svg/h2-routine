@@ -3,7 +3,7 @@ import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import {
   HABITS, WEEKLIES, goalsOf, todayStr, getDay, shift, monthList, shiftMonth, weeklyStatus, statusOf,
-  isSlot, planFor, defaultPlanOffset
+  isSlot, planFor, defaultPlanOffset, exercisedOn
 } from './logic.js';
 import { buildStatePayload, applyServerPlans } from './botsync.js';
 import { load, save as persist, exportText, importText, freshState, mergeStates } from './storage.js';
@@ -14,7 +14,7 @@ import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
 import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
-import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal } from './y2027.js';
+import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
 import { createPushClient, pushStatusText } from './push.js';
 import { reflectionArchiveText } from './reflection.js';
@@ -316,6 +316,18 @@ function y27Handlers() {
     redraw: render
   };
 }
+/* 운동(매일) 줄 — 27 담금질의 운동 O를 2026-12-16에 되살렸다. 보는 날의 기존 필드 fx만 바꾼다(판정, 스트릭과 무관).
+   운동 슬롯이나 런닝을 기록한 날은 그것으로 한 날이라 O가 잠긴다. */
+function setFx(on) {
+  var d = ensureDay(targetDay());
+  if (on) d.fx = true; else delete d.fx;
+  save(); render();
+}
+function openRun() { healthMode = 'run'; try { localStorage.setItem(HEALTH_MODE_KEY, healthMode); } catch (e) {} switchTab('iron'); }
+function fxInfo(t) {
+  var day = targetDay(), c = y27FxCount(state, t);
+  return { done: c.done, days: c.days, mark: exercisedOn(state, day), isToday: day === t, set: setFx, openRun: openRun };
+}
 
 /* ---------- tabs ---------- */
 /* 헬스 탭 안의 근력 | 런닝 전환(이 기기 편의 설정). 런닝은 루틴 기록 day.runs에 저장한다. */
@@ -414,7 +426,7 @@ function render() {
   if (activeTab === 'today') {
     if (viewDate && viewDate > t) viewDate = null; // 시계가 뒤로 간 경우 방어
     renderToday(state, t, todayHandlers(), targetDay());
-    renderY27Today(state.y2027, t, y27Handlers()); // 맨 위 2027 카운터 셋. 판정과 무관
+    renderY27Today(state.y2027, t, y27Handlers(), fxInfo(t)); // 맨 위 2027 카운터 셋과 운동 한 줄. 판정과 무관
   } else if (activeTab === 'plan') {
     renderPlan(state, t, planView(), planHandlers());
   } else if (activeTab === 'trends') {

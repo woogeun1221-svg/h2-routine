@@ -1,7 +1,8 @@
 /* 2027 카운터(2026-12-16) — 목표를 세는 현황판이지 판정이 아니다.
    statusOf, 스트릭, 알림, 봇 요약 어디에도 들어가지 않고, 기록은 days가 아니라 최상위 키 y2027에만 둔다.
    같은 날 사용자 지시로 세 번 바뀌었다: 따로 탭 → 탭을 없애고 오늘 화면으로(시작도 2027-01-01에서 그날로 당김) → 랩과 신뢰 명단은 화면에서 뺌.
-   지금 화면에 나오는 것은 독서와 영화, 새로운 사람, 글(Y27_TODAY) 셋뿐이다.
+   지금 화면에 나오는 것은 독서와 영화, 새로운 사람, 글(Y27_TODAY) 셋과 운동 한 줄이다.
+   운동(매일)은 같은 날 27 담금질에서 되살린 줄이다. y2027에 따로 저장하지 않고 그날 day의 기존 필드(fx, 운동 슬롯 e, 런닝 runs)를 읽는다(y27FxCount).
    y2027: {
      goals: { media, people, posts, rap },                      목표(양의 정수)
      log: { media: [{ id, d, title?, kind? }],                  kind: book | film
@@ -14,7 +15,7 @@
    집계는 날짜(d)가 Y27.start(2026-12-16)부터 Y27.end(2027-12-31)인 기록만 센다. 그 밖 날짜의 기록은 목록에만 남는다.
    읽을 때는 고쳐 읽는다(normalizeY2027): 모양이 틀린 항목은 버리고 빠진 값은 기본값으로 채운다.
    이 키 때문에 저장된 루틴 기록 전체가 무효가 되는 일이 없어야 해서 validateState에는 넣지 않았다. */
-import { daysBetween } from './logic.js';
+import { daysBetween, shift, exercisedOn } from './logic.js';
 
 export const Y27 = { start: '2026-12-16', end: '2027-12-31', days: 381 }; // days = 시작일부터 마감일까지(양 끝 포함)
 export const Y27_TODAY = ['media', 'people', 'posts'];                    // 화면에 나오는 카운터(오늘 화면 맨 위 블록, 설정의 목표)
@@ -181,6 +182,18 @@ export function y27PostInfo(y, today) {
     last: last, days: days, late: days > Y27_POST_GAP_WARN,
     next: last.kind === 'inv' ? '잡상' : (last.kind === 'misc' ? '투자 글' : null)
   };
+}
+
+/* 운동(매일) — 시작일부터 오늘까지 운동한 날 수와 지난 일수. 운동 슬롯, 런닝, 손으로 누른 O(fx) 어느 것이든 한 날로 센다.
+   기간 밖(시작 전, 마감 뒤)은 세지 않는다. 세기만 하고 판정에는 닿지 않는다. */
+export const Y27_FX = { name: '운동', sub: '매일', unit: '일' };
+export function y27FxCount(state, today) {
+  var last = today > Y27.end ? Y27.end : today, done = 0, days = 0;
+  for (var ds = Y27.start; ds <= last; ds = shift(ds, 1)) {
+    days++;
+    if (exercisedOn(state, ds)) done++;
+  }
+  return { done: done, days: days };
 }
 /* ---------- 기록 바꾸기 (key: 카운터 키) ---------- */
 export function y27Find(y, key, id) {

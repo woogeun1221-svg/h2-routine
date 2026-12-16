@@ -1,12 +1,14 @@
-/* 오늘 화면 맨 위의 2027 카운터(#y27Brief): 독서와 영화, 새로운 사람, 글 세 줄.
+/* 오늘 화면 맨 위의 2027 카운터(#y27Brief): 독서와 영화, 새로운 사람, 글 세 줄과 운동(매일) 한 줄.
    판정이 아니라 현황판이라 정상, 최소, 미달 색을 쓰지 않는다(중립 색과 숫자만).
    y: state.y2027(고쳐 읽은 값), t: 오늘.
    h: { add(key) → 기록, patch(key, id, {d, kind, vis}), text(key, id, 글), remove(key, id), redraw() }
    add와 text는 저장만 하고 다시 그리지 않는다. +1은 한 번 누르면 저장이 끝나고, 제목과 종류는 그 아래 칸에서 골라도 되고 안 골라도 된다.
    펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다.
-   랩 카드와 신뢰 명단은 2026-12-16에 사용자 지시로 화면에서 뺐다(저장된 기록은 y2027에 그대로 남는다). */
+   랩 카드와 신뢰 명단은 2026-12-16에 사용자 지시로 화면에서 뺐다(저장된 기록은 y2027에 그대로 남는다).
+   운동 줄은 같은 날 27 담금질에서 되살렸다. fx: { done, days, mark, isToday, set(true | null), openRun() } — 없으면 그리지 않는다.
+   mark는 보는 날의 운동 기록('slot' | 'run' | 'manual' | null), O는 보는 날에 남는다(지난 날을 열어 채울 수 있다). */
 import {
-  Y27, Y27_TODAY, Y27_TEXT_MAX, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27Sorted, y27Find
+  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27Sorted, y27Find
 } from '../y2027.js';
 
 var ui = { open: {}, edit: null };
@@ -25,11 +27,11 @@ function ymd(ds) { return ds.slice(2, 4) + '.' + md(ds); }
 function editing(scope) { return ui.edit && ui.edit.scope === scope ? ui.edit : null; }
 
 /* 기간(Y27.start부터 Y27.end) 밖에서는 블록을 숨긴다. */
-export function renderY27Today(y, t, h) {
+export function renderY27Today(y, t, h, fx) {
   if (ui.edit && !y27Find(y, ui.edit.scope, ui.edit.id)) ui.edit = null;
   var live = t >= Y27.start && t <= Y27.end;
   var brief = document.getElementById('y27Brief');
-  if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h); }
+  if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h, fx); }
 }
 
 /* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리. */
@@ -47,7 +49,7 @@ function barEl(count, goal, pace) {
 
 /* ---------- 오늘 화면 맨 위 블록 ----------
    카운터 한 줄 = 이름, 현재 수 / 목표, 막대, 속도 한 줄, +1. '기록 n'을 누르면 그 줄 아래에 목록이 펼쳐진다. */
-function renderBrief(root, y, t, h) {
+function renderBrief(root, y, t, h, fx) {
   var head = el('div', 'y27-brief-head');
   var title = el('div', 'y27-brief-title', '2027');
   title.appendChild(el('span', 'y27-brief-note num', y27Pace(0, 1, t).elapsed + '일째 / ' + Y27.days + '일'));
@@ -90,7 +92,49 @@ function renderBrief(root, y, t, h) {
     if (open) row.appendChild(entryList(y, h, key, list, c));
     rows.appendChild(row);
   });
+  if (fx) rows.appendChild(fxRow(fx));
   root.appendChild(rows);
+}
+
+/* 운동(매일) — 한 줄: 이름, 한 날 수 / 지난 일수, 막대, 그날 상태 한마디, O. 운동 슬롯이나 런닝을 기록한 날은 이미 한 것으로 보고 O를 잠근다. */
+function fxRow(fx) {
+  var row = el('div', 'y27-brow'); row.dataset.y27 = 'fx';
+  var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
+  var name = el('span', 'y27-bname', Y27_FX.name);
+  name.appendChild(el('span', 'card-sub', Y27_FX.sub));
+  var val = el('span', 'y27-bval num');
+  val.append(el('b', '', String(fx.done)), ' / ' + fx.days + Y27_FX.unit);
+  top.append(name, val);
+  var bar = el('div', 'y27-bar'), fill = el('div', 'y27-fill');
+  fill.style.width = Math.min(100, fx.days ? fx.done / fx.days * 100 : 0) + '%';
+  bar.appendChild(fill); bar.setAttribute('aria-hidden', 'true');
+  main.append(top, bar);
+
+  var auto = fx.mark === 'slot' || fx.mark === 'run';
+  var o = btn('btn y27-bfx' + (fx.mark ? ' on' : ''), auto ? '완료' : 'O');
+  o.setAttribute('aria-label', '운동 O');
+  if (auto) o.disabled = true;
+  else {
+    o.setAttribute('aria-pressed', String(!!fx.mark));
+    o.addEventListener('click', function () { fx.set(fx.mark ? null : true); });
+  }
+  line.append(main, o);
+
+  var foot = el('div', 'y27-bfoot');
+  foot.appendChild(el('span', 'y27-pace', fxText(fx.mark, fx.isToday)));
+  if (fx.mark !== 'run' && fx.openRun) {
+    var go = btn('y27-btoggle y27-bgo', '런닝 기록 →');
+    go.addEventListener('click', function () { fx.openRun(); });
+    foot.appendChild(go);
+  }
+  row.append(line, foot);
+  return row;
+}
+function fxText(mark, isToday) {
+  if (mark === 'slot') return '운동 슬롯 기록으로 인정.';
+  if (mark === 'run') return '런닝 기록으로 인정.';
+  if (mark) return (isToday ? '오늘' : '그날') + ' 운동 완료.';
+  return isToday ? '오늘 아직. 종류 무관, 몸을 쓰면 O.' : '그날 기록 없음.';
 }
 
 /* 글: 마지막 공유 뒤 며칠. 14일을 넘으면 숫자만 굵고 밝게(색은 그대로 중립). 다음 차례는 마지막 글 종류의 반대. */

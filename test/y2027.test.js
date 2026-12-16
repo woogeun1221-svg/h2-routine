@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   Y27, Y27_TODAY, Y27_COUNTERS, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
-  y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal
+  y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal, y27FxCount
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
@@ -105,6 +105,35 @@ describe('글', () => {
     expect(y27PostInfo(y, '2027-04-01')).toMatchObject({ days: 0, late: false, next: '투자 글' });
     expect(y27PostInfo(y, '2027-02-01')).toBe(null);
     expect(y27PostInfo(normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-03-01' }] } }), '2027-03-02').next).toBe(null);
+  });
+});
+
+describe('운동(매일)', () => {
+  const st = days => ({ ...routine(), days });
+  it('시작일(2026-12-16)부터 오늘까지: 운동 슬롯, 런닝, 손으로 누른 O 어느 것이든 한 날', () => {
+    const state = st({
+      '2026-12-15': { fx: true },                                   // 시작 전: 세지 않는다
+      '2026-12-16': { fx: true }, '2026-12-17': { e: 'am' },
+      '2026-12-18': { runs: [{ km: 5, min: 30 }] }, '2026-12-19': { p: 100 }, '2026-12-21': { fx: true } // 오늘 뒤: 세지 않는다
+    });
+    expect(y27FxCount(state, '2026-12-20')).toEqual({ done: 3, days: 5 });
+    expect(y27FxCount(state, '2026-12-16')).toEqual({ done: 1, days: 1 });
+    expect(y27FxCount(st({}), '2027-03-15')).toEqual({ done: 0, days: 90 });
+  });
+
+  it('시작 전에는 0일, 마감 뒤에는 381일에서 멈춘다', () => {
+    const state = st({ '2026-12-10': { fx: true }, '2027-12-31': { fx: true }, '2028-01-01': { fx: true } });
+    expect(y27FxCount(state, '2026-12-10')).toEqual({ done: 0, days: 0 });
+    expect(y27FxCount(state, '2028-01-05')).toEqual({ done: 1, days: 381 });
+  });
+
+  it('운동 O는 하루 상태, 스트릭, 이달 정상률을 바꾸지 않는다', () => {
+    const state = routine(), t = '2027-03-16';
+    const snap = () => JSON.stringify([Object.keys(state.days).map(d => statusOf(state, d)), streak(state, t), monthFullRate(state, t)]);
+    const before = snap();
+    state.days['2027-03-13'].fx = true; state.days['2027-03-14'].fx = true;
+    expect(snap()).toBe(before);
+    expect(validateState(state)).toBe(null);
   });
 });
 

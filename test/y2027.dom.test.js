@@ -177,6 +177,73 @@ describe('오늘 화면의 2027', () => {
   });
 });
 
+describe('운동(매일) 줄', () => {
+  beforeEach(mount);
+  const fxRow = () => document.querySelector('#y27Brief [data-y27="fx"]');
+  function draw(fx, t = '2027-03-15') {
+    const y = normalizeY2027(undefined);
+    const h = { add: vi.fn(), patch: vi.fn(), text: vi.fn(), remove: vi.fn(), redraw: vi.fn() };
+    const full = { done: 3, days: 5, mark: null, isToday: true, set: vi.fn(), openRun: vi.fn(), ...fx };
+    renderY27Today(y, t, h, full);
+    return full;
+  }
+
+  it('세 줄 아래 네 번째 줄: 한 날 수 / 지난 일수, 막대, O', () => {
+    draw({});
+    expect([...brief().querySelectorAll('.y27-brow')].map(r => r.dataset.y27)).toEqual(['media', 'people', 'posts', 'fx']);
+    expect(fxRow().querySelector('.y27-bname').textContent).toBe('운동매일');
+    expect(fxRow().querySelector('.y27-bval').textContent).toBe('3 / 5일');
+    expect(fxRow().querySelector('.y27-fill').style.width).toBe('60%');
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('오늘 아직. 종류 무관, 몸을 쓰면 O.');
+    expect(fxRow().querySelector('.y27-bfx').textContent).toBe('O');
+    expect(fxRow().querySelector('.y27-bfx').getAttribute('aria-pressed')).toBe('false');
+    expect(brief().querySelectorAll('.y27-bplus').length).toBe(3); // +1은 카운터 셋에만
+    expect(brief().textContent).not.toContain('·');
+  });
+
+  it('O 한 번으로 그날 기록, 다시 누르면 해제', () => {
+    const off = draw({});
+    fxRow().querySelector('.y27-bfx').click();
+    expect(off.set).toHaveBeenCalledWith(true);
+    const on = draw({ mark: 'manual', done: 4 });
+    expect(fxRow().querySelector('.y27-bfx').classList.contains('on')).toBe(true);
+    expect(fxRow().querySelector('.y27-bfx').getAttribute('aria-pressed')).toBe('true');
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('오늘 운동 완료.');
+    fxRow().querySelector('.y27-bfx').click();
+    expect(on.set).toHaveBeenCalledWith(null);
+  });
+
+  it('운동 슬롯이나 런닝을 기록한 날은 이미 한 것으로 보고 O를 잠근다', () => {
+    const slot = draw({ mark: 'slot' });
+    expect(fxRow().querySelector('.y27-bfx').disabled).toBe(true);
+    expect(fxRow().querySelector('.y27-bfx').textContent).toBe('완료');
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('운동 슬롯 기록으로 인정.');
+    fxRow().querySelector('.y27-bfx').click();
+    expect(slot.set).not.toHaveBeenCalled();
+    expect(fxRow().querySelector('.y27-bgo').textContent).toBe('런닝 기록 →');
+    draw({ mark: 'run' });
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('런닝 기록으로 인정.');
+    expect(fxRow().querySelector('.y27-bgo')).toBe(null);
+  });
+
+  it('런닝 기록 → 은 헬스 탭 런닝 화면으로, 지난 날을 볼 때는 그날 문구', () => {
+    const fx = draw({ isToday: false });
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('그날 기록 없음.');
+    fxRow().querySelector('.y27-bgo').click();
+    expect(fx.openRun).toHaveBeenCalled();
+    draw({ isToday: false, mark: 'manual' });
+    expect(fxRow().querySelector('.y27-pace').textContent).toBe('그날 운동 완료.');
+  });
+
+  it('판정 표시 클래스를 쓰지 않고, 기간 밖에서는 블록과 함께 숨는다', () => {
+    draw({ mark: 'manual' });
+    expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .forge-row, .ft').length).toBe(0);
+    draw({}, '2026-12-15');
+    expect(brief().hidden).toBe(true);
+    expect(fxRow()).toBe(null);
+  });
+});
+
 describe('설정의 2027 목표', () => {
   beforeEach(mount);
   function settings(y) {

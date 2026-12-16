@@ -45,9 +45,10 @@ export function forgeMark(state, item, ds) {
   return (typeof v === 'string' && v.trim()) ? v.trim() : null;
 }
 
+/* 접은 날(closed) 뒤의 기록은 장부에 넣지 않는다 — 운동 O(fx)는 2027 블록에서 계속 쓰이므로 여기서 끊어야 보관용 장부가 멈춘다. */
 export function forgeEntries(state, item, win) {
-  var out = [];
-  for (var ds = win.start; ds <= win.end; ds = shift(ds, 1)) {
+  var out = [], last = win.end > FORGE.closed ? FORGE.closed : win.end;
+  for (var ds = win.start; ds <= last; ds = shift(ds, 1)) {
     var m = forgeMark(state, item, ds);
     if (m) out.push({ ds: ds, title: m });
   }

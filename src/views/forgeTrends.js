@@ -15,7 +15,7 @@ export function forgeItemSummary(state, item, t) {
   var st = forgeItemStatus(state, item, judge, judge);
   var judged = st.doneN + st.missN;
   var entries = [];
-  var last = t > FORGE.end ? FORGE.end : t;
+  var last = judge; // 접은 날 뒤의 기록(2027 블록의 운동 O 등)은 장부에 넣지 않는다
   for (var ds = last; ds >= FORGE.start; ds = shift(ds, -1)) {
     var m = forgeMark(state, item, ds);
     if (m) entries.push({ ds: ds, mark: m });

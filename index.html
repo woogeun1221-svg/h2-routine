@@ -35,8 +35,21 @@
         <button class="btn" id="todayBtn">오늘로</button>
       </div>
 
-      <!-- 2027 카운터(독서와 영화, 새로운 사람, 글. 루틴 판정과 별개): 오늘 화면 맨 위. 2026-12-16에 27 담금질 블록 자리로 들어왔다. #cards 밖에 둔다 -->
+      <!-- 2027 카운터(독서와 영화, 새로운 사람, 글, 운동. 루틴 판정과 별개): 오늘 화면 맨 위. 2026-12-16에 27 담금질 블록 자리로 들어왔다. #cards 밖에 둔다 -->
       <section id="y27Brief" class="card y27-brief" aria-label="2027" hidden></section>
+
+      <!-- 최근 14일: 2026-12-16에 맨 아래에서 2027 블록 바로 아래로 올림 -->
+      <div class="strip-section">
+        <div class="strip-head">
+          <span class="strip-title">최근 14일</span>
+          <span class="legend">
+            <span><i style="background:var(--red)"></i>정상</span>
+            <span><i style="background:var(--brass)"></i>최소</span>
+            <span><i style="background:var(--blue)"></i>미달</span>
+          </span>
+        </div>
+        <div class="strip" id="strip"></div>
+      </div>
 
       <section id="reflection" class="card reflection-card" aria-label="하루 만족도"></section>
 
@@ -54,18 +67,6 @@
       <div id="posLine" class="posline" role="status"></div>
 
       <div class="cards" id="cards"></div>
-
-      <div class="strip-section">
-        <div class="strip-head">
-          <span class="strip-title">최근 14일</span>
-          <span class="legend">
-            <span><i style="background:var(--red)"></i>정상</span>
-            <span><i style="background:var(--brass)"></i>최소</span>
-            <span><i style="background:var(--blue)"></i>미달</span>
-          </span>
-        </div>
-        <div class="strip" id="strip"></div>
-      </div>
 
       <div class="rule-note">
         <b>정상 포지션</b> <span id="goalFullNums">100, 20, 20</span> &nbsp;/&nbsp; <b>최소 포지션</b> <span id="goalMinNums">30, 5, 5</span><br>
