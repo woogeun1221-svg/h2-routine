@@ -22,7 +22,10 @@
 
 ## 남은 일
 
-- 커밋과 배포는 보류(원격 규칙). 사용자가 "배포해"라고 하면 `git add -u` → 커밋 → `git show --stat` 확인 → `npm run deploy` → `git push origin main` → 번들 해시 확인 → `--live-smoke`.
+- 운영 반영(2026-12-16, 사용자 "배포해줘"): 커밋 bb0b88d(`git show --stat`으로 열두 파일 확인), gh-pages 63b0a76 → 3b0e3ec, `git push origin main` 3f7b219..bb0b88d.
+  번들 index-DoZ3xZZD.js 약 30초 뒤 서빙, sw.js도 새 번들, 서빙 번들에 기본 명단 이름 없음. `--live-smoke` 통과(오류 0, 탭 다섯 개, 오늘 맨 위 세 줄, 랩과 명단 자리 없음, 설정 목표 세 줄). 화면 `/private/tmp/h2-routine-qa/production-today-390.png`.
+- 사용자 아이폰 확인: 홈 화면 앱을 다시 열면 '랩, 신뢰 명단' 접는 칸과 설정의 명단 편집이 사라진다.
+- 사용자 답 대기: 폰에 저장된 랩과 명단 기록까지 지울지(지금은 화면 없이 내보내기에만 실림).
 
 ---
 
