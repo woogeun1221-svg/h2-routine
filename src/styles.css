@@ -801,3 +801,104 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .run-confirm span { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .run-confirm .btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
 .run-del { color: #8FB3FF; }
+
+/* ---------- 2027 탭 (연간 카운터와 신뢰 명단, 2026-12-16) ----------
+   판정이 아니라 현황판이다. 빨강, 황동, 파랑을 쓰지 않고 면의 밝기와 글자 굵기만으로 구분한다. */
+.tabbar .tab[data-tab="y27"].active svg { stroke: var(--text); }
+.y27-head-note { font-size: 12px; font-weight: 600; color: var(--faint); }
+.y27-cards { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.y27-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.y27-val { flex: 0 0 auto; color: var(--text); }
+.y27-val b { font-size: 26px; font-weight: 700; letter-spacing: -0.035em; }
+.y27-val .of { font-size: 13px; font-weight: 600; color: var(--faint); }
+.y27-bar { position: relative; height: 6px; margin-top: 12px; border-radius: 3px; background: var(--surface3); }
+.y27-fill { height: 100%; border-radius: 3px; background: var(--text); opacity: .82; }
+.y27-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); opacity: .6; }
+.y27-pace { margin-top: 10px; font-size: 13px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
+.y27-extra { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.y27-gap { font-size: 13px; color: var(--muted); }
+.y27-gap b { font-weight: inherit; color: inherit; }
+.y27-gap b.y27-late { font-size: 16px; font-weight: 800; color: var(--text); }
+.y27-next { font-size: 11px; color: var(--faint); }
+.y27-quarters { margin-top: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.y27-q {
+  min-height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px;
+  font-style: normal; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--faint); background: var(--surface2); border: 1px solid var(--line);
+}
+.y27-q.on { color: var(--bg); background: var(--text); border-color: var(--text); }
+.y27-actions { margin-top: 14px; display: flex; gap: 8px; }
+.y27-plus { flex: 1 1 0; min-height: 52px; font-size: 18px; font-weight: 700; background: var(--surface3); }
+.y27-plus:active { background: var(--line2); }
+.y27-toggle { flex: 0 0 auto; min-height: 52px; padding: 0 14px; font-size: 13px; color: var(--muted); }
+.y27-card .btn:focus-visible, .y27-trust .btn:focus-visible { outline-color: var(--muted); }
+
+.y27-list { margin-top: 10px; border-top: 1px solid var(--line); }
+.y27-empty { padding: 12px 0 2px; font-size: 12px; color: var(--faint); }
+.y27-item {
+  width: 100%; min-height: 44px; padding: 8px 0; display: flex; align-items: baseline; gap: 8px;
+  background: none; border: none; border-bottom: 1px solid var(--line); color: var(--text);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.y27-item:last-child { border-bottom: none; }
+.y27-item.on { border-bottom-color: transparent; }
+.y27-item:focus-visible, .y27-tmain:focus-visible, .y27-chip:focus-visible { outline: 2px solid var(--muted); outline-offset: 1px; border-radius: 6px; }
+.y27-item-date { flex: 0 0 auto; min-width: 38px; font-size: 12px; color: var(--faint); }
+.y27-item-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; word-break: keep-all; }
+.y27-item-title.none { font-weight: 400; color: var(--faint); }
+.y27-tag {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: 6px; background: var(--surface2);
+  font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.y27-tag.out { background: none; border: 1px dashed var(--line2); color: var(--faint); }
+
+.y27-edit {
+  margin-top: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--surface2); border-radius: var(--r-md);
+}
+.y27-list .y27-edit { margin: 2px 0 10px; }
+.y27-edit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.y27-edit-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.y27-date, .y27-input, .y27-set-name {
+  min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line2); border-radius: 12px;
+}
+.y27-date { flex: 0 0 auto; max-width: 168px; padding: 0 10px; font-size: 15px; font-variant-numeric: tabular-nums; color-scheme: dark; }
+.y27-input { width: 100%; min-width: 0; }
+.y27-date:focus, .y27-input:focus, .y27-set-name:focus { outline: none; border-color: var(--muted); }
+.y27-chips { display: flex; gap: 6px; }
+.y27-chip {
+  flex: 1 1 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line2);
+  background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.y27-chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.y27-edit-btns { display: flex; gap: 8px; }
+.y27-edit-btns .btn { background: var(--surface3); }
+.y27-del { flex: 0 0 76px; color: var(--muted); font-size: 14px; }
+
+.y27-trust {
+  margin-top: 10px; padding: 2px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.y27-trow { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.y27-trow:last-child { border-bottom: none; }
+.y27-tline { display: flex; align-items: center; gap: 10px; }
+.y27-tmain {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  background: none; border: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.y27-tname { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.y27-tlast { font-size: 12px; color: var(--faint); word-break: keep-all; }
+.y27-tlast b { font-weight: 700; color: var(--muted); }
+.y27-tbtn { flex: 0 0 auto; padding: 0 14px; font-size: 14px; }
+.y27-tbtn.on { background: none; border-color: var(--line2); color: var(--muted); }
+
+/* 설정 화면의 신뢰 명단 편집 줄 */
+.y27-set-row { gap: 8px; }
+.y27-set-name { flex: 1 1 auto; min-width: 0; min-height: 42px; background: var(--surface2); border-color: var(--line); }
+.y27-set-btn { flex: 0 0 auto; min-height: 42px; padding: 0 14px; font-size: 14px; }
+.y27-set-del { color: var(--muted); }
+@media (max-width: 360px) {
+  .y27-trust { padding: 2px 12px; }
+  .y27-tbtn { padding: 0 10px; font-size: 13px; }
+  .y27-set-btn { padding: 0 10px; font-size: 13px; }
+}

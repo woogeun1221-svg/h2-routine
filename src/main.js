@@ -12,6 +12,9 @@ import { renderPlan, renderPlanClock, planDayRange } from './views/plan.js';
 import { renderTrends } from './views/trends.js';
 import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
+import { renderY27 } from './views/y2027.js';
+import { renderY27Settings } from './views/y2027Settings.js';
+import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27TrustAdd, y27TrustRename, y27TrustRemove } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
 import { createPushClient, pushStatusText } from './push.js';
 import { reflectionArchiveText } from './reflection.js';
@@ -25,6 +28,7 @@ registerSW({
 });
 
 var state = load(todayStr());
+ensureY2027(state); // 2027 탭 기록(최상위 y2027) — 없던 기록은 빈 값으로 시작한다. 시작, 초기화, 가져오기 뒤에만 고쳐 읽는다
 function emptyUndo() {
   var u = {};
   HABITS.forEach(function (h) { u[h.key] = []; });
@@ -33,7 +37,7 @@ function emptyUndo() {
 var undoStack = emptyUndo();
 var renderedDate = null;
 var viewDate = null;           // null = 오늘. 과거 날짜 기록을 수정 중이면 'YYYY-MM-DD'
-var activeTab = 'today';       // 'today' | 'plan' | 'trends' | 'iron' | 'settings'
+var activeTab = 'today';       // 'today' | 'plan' | 'trends' | 'y27' | 'iron' | 'settings'
 var trendYm = null;            // 추이 화면에서 보고 있는 달 — 진입 시 이번 달로 리셋
 var planOffset = defaultPlanOffset(todayStr()); // 시간표 0=이번 주, 1=다음 주 — 진입과 자정마다 토일이면 다음 주로
 var PLAN_MODE_KEY = 'h2-routine-plan-mode';     // 시간표 보기(주간, 일간)는 이 기기 편의 설정
@@ -300,6 +304,32 @@ function resetGoals() {
   save(); render();
 }
 
+/* ---------- 2027 탭 (연간 카운터와 신뢰 명단) ----------
+   state.y2027만 바꾼다. days, 판정, 스트릭과 무관하다. 글 칸(제목, 메모, 이름, 목표 숫자)은 저장만 하고 다시 그리지 않는다. */
+function y27Do(fn, redraw) {
+  return function () {
+    var out = fn.apply(null, [state.y2027].concat([].slice.call(arguments)));
+    save();
+    if (redraw) render();
+    return out;
+  };
+}
+function y27Handlers() {
+  return {
+    add: y27Do(function (y, scope) { return y27Add(y, scope, todayStr()); }, false),
+    patch: y27Do(y27Patch, true),
+    text: y27Do(function (y, scope, id, text) { return y27Patch(y, scope, id, { text: text }); }, false),
+    remove: y27Do(y27Remove, true),
+    redraw: render
+  };
+}
+function y27SettingsHandlers() {
+  return {
+    setGoal: y27Do(y27SetGoal, false), trustAdd: y27Do(y27TrustAdd, true),
+    trustRename: y27Do(y27TrustRename, false), trustRemove: y27Do(y27TrustRemove, true), redraw: render
+  };
+}
+
 /* ---------- tabs ---------- */
 /* 헬스 탭 안의 근력 | 런닝 전환(이 기기 편의 설정). 런닝은 루틴 기록 day.runs에 저장한다. */
 var HEALTH_MODE_KEY = 'h2-routine-health-mode';
@@ -333,7 +363,7 @@ function removeRun(ds, i) {
   save(); render();
 }
 
-var SCREENS = { today: 'screen-today', plan: 'screen-plan', trends: 'screen-trends', iron: 'screen-iron', settings: 'screen-settings' };
+var SCREENS = { today: 'screen-today', plan: 'screen-plan', trends: 'screen-trends', y27: 'screen-y27', iron: 'screen-iron', settings: 'screen-settings' };
 
 /* ---------- 헬스 탭 (Iron Terminal, React) — 처음 열 때만 지연 로드와 마운트 ----------
    Iron 은 자기 localStorage 키(ironterminal:v1)를 쓰고 루틴 기록과 섞이지 않는다.
@@ -407,10 +437,13 @@ function render() {
         downloadTextFile(reflectionArchiveText(state, todayStr()), 'h2-reflection-archive-' + todayStr() + '.md', 'text/markdown');
       }
     });
+  } else if (activeTab === 'y27') {
+    renderY27(state.y2027, t, y27Handlers());
   } else if (activeTab === 'iron') {
     renderHealth();
   } else {
     renderSettings(state, { setGoal: setGoal });
+    renderY27Settings(state.y2027, y27SettingsHandlers());
     renderResetArm();
     push.prefetch(); // 알림 켜기 탭 전에 서버 키를 받아 두면 권한 요청과 구독이 한 동작 안에 끝난다
   }
@@ -496,6 +529,7 @@ function applyImport(text) {
     '일은 가져온 값으로 덮어쓴다.')) return;
   var merged = mergeStates(state, incoming);
   state = merged.state;
+  ensureY2027(state);
   undoStack = emptyUndo(); viewDate = null;
   save(); render();
   syncAll();
@@ -530,6 +564,7 @@ document.getElementById('resetCancelBtn').addEventListener('click', function () 
 document.getElementById('resetConfirmBtn').addEventListener('click', function () {
   resetArmed = false;
   state = freshState(todayStr());
+  ensureY2027(state);
   undoStack = emptyUndo(); viewDate = null;
   try { persist(state); } catch (e) {}
   render();

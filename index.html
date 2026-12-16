@@ -181,6 +181,17 @@
       </details>
     </div>
 
+    <!-- ================= 2027 (연간 카운터와 신뢰 명단, 판정과 무관한 현황판. 2026-12-16) ================= -->
+    <div id="screen-y27" style="display:none" aria-label="2027">
+      <div class="screen-head">
+        <h2 class="screen-title">2027</h2>
+        <span class="y27-head-note num" id="y27HeadNote"></span>
+      </div>
+      <div class="y27-cards" id="y27Counters"></div>
+      <div class="section-head"><span class="section-title">신뢰 명단</span><span class="section-note">오래된 순</span></div>
+      <div class="y27-trust" id="y27Trust"></div>
+    </div>
+
     <!-- ================= 헬스 (Iron Terminal, 처음 열 때 마운트) ================= -->
     <div id="screen-iron" style="display:none" aria-label="헬스">
       <!-- 헬스 탭: 근력(Iron, React) | 런닝(루틴 기록 day.runs). 2026-11-09 -->
@@ -227,6 +238,18 @@
       </div>
 
       <div class="settings-section">
+        <div class="strip-head"><span class="strip-title">2027 목표</span></div>
+        <div class="goal-card" id="y27GoalRows"></div>
+        <div class="settings-note">2027 탭 카운터의 연간 목표. 하루 판정, 스트릭과는 무관하다.</div>
+      </div>
+
+      <div class="settings-section">
+        <div class="strip-head"><span class="strip-title">신뢰 명단</span></div>
+        <div class="goal-card" id="y27TrustRows"></div>
+        <div class="settings-note">이름을 고치면 바로 저장된다. 삭제하면 그 사람에게 건넨 기록도 함께 지워진다.</div>
+      </div>
+
+      <div class="settings-section">
         <div class="strip-head"><span class="strip-title">백업</span></div>
         <div class="settings-btns">
           <button class="btn" id="exportFileBtn">백업 파일로 내보내기</button>
@@ -260,6 +283,7 @@
   <button class="tab active" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/></svg><span>오늘</span></button>
   <button class="tab" data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M9.2 9.5v11M14.8 9.5v11M8 2.8v3.4M16 2.8v3.4"/></svg><span>시간표</span></button>
   <button class="tab" data-tab="trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="5.5" width="3" height="12" rx="1"/><rect x="15.5" y="13.5" width="3" height="4" rx="1"/></svg><span>추이</span></button>
+  <button class="tab" data-tab="y27"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.8M6 4.5h11.5l-2.6 3.75 2.6 3.75H6"/></svg><span>2027</span></button>
   <button class="tab" data-tab="iron"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="7" width="3.2" height="10" rx="1.2"/><rect x="16.3" y="7" width="3.2" height="10" rx="1.2"/><path d="M7.7 12h8.6M2.5 10v4M21.5 10v4"/></svg><span>헬스</span></button>
   <button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h8.5M17.5 7.5H20M4 16.5h2.5M11.5 16.5H20"/><circle cx="15" cy="7.5" r="2.5"/><circle cx="9" cy="16.5" r="2.5"/></svg><span>설정</span></button>
 </nav>
