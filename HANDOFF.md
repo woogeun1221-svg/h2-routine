@@ -26,8 +26,9 @@
 
 ## 남은 일
 
-- 커밋과 배포는 보류(원격 규칙, 이번 지시에는 배포 말이 없음). 새 파일 둘(`src/views/y2027Trends.js`, `test/y2027.trends.dom.test.js`)은 `git add -u`에 안 잡히니 따로 `git add`.
-  "배포해"가 오면 커밋 → `git show --stat` 확인 → `npm run deploy` → `git push origin main` → 번들 해시 확인 → `--live-smoke`.
+- 운영 반영(2026-12-17, 사용자 "배포해줘"): 커밋 543ccd8(새 파일 둘을 따로 `git add`, `git show --stat`으로 열두 파일 확인), gh-pages 9db5b0b → 32085f5, `git push origin main` ffd36ee..543ccd8.
+  번들 index-BHNeeAWN.js 약 60초 뒤 서빙, sw.js도 새 번들. `--live-smoke` 통과(오류 0, 접힌 줄 다섯 개, chips가 최근 14일 아래, 룰 접는 칸, 추이 2027 누적 다섯 칸). 화면 `/private/tmp/h2-routine-qa/production-today-390.png`.
+- 사용자 답 대기: 2027 누적을 추이 맨 위로 올릴지, 최근 14일 자리, 폰에 저장된 랩과 명단 기록 삭제 여부.
 
 ---
 
