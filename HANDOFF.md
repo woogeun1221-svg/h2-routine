@@ -22,7 +22,9 @@
 
 ## 남은 일
 
-- 운영 반영: 사용자가 같은 메시지에서 배포까지 지시. 결과는 이 줄 아래 기록.
+- 운영 반영(2026-12-17, 사용자가 같은 메시지에서 배포까지 지시): 커밋 36a8e5f(`git show --stat`으로 열 파일 확인), gh-pages 0707fc8 → 9db5b0b, `git push origin main` b9aefa7..36a8e5f.
+  번들 index-CaBJ-qJf.js 약 40초 뒤 서빙, sw.js도 새 번들. `--live-smoke` 통과(오류 0, 2027 블록 다섯 줄, 클로드 토큰이 글과 운동 사이). 화면 `/private/tmp/h2-routine-qa/production-today-390.png`.
+- 사용자 답 대기: UX, UI 제안 중 고를 것, 최근 14일 자리, 폰에 저장된 랩과 명단 기록 삭제 여부.
 
 ---
 
