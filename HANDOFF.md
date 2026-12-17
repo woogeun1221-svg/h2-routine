@@ -8,11 +8,12 @@
 
 ## 검증
 
-- `npm test`, typecheck, build, `node scripts/browser_qa.cjs` 전체 통과(아래 배포 기록 참조).
+- `npm test` 40 files / 483 tests, typecheck, build, `node scripts/browser_qa.cjs` 전체 통과(오류 0, 블록 순서가 제목, 목표 문장, 줄들).
 
 ## 남은 일
 
-- 운영 반영: 사용자가 같은 메시지에서 배포까지 지시. 결과는 이 줄 아래 기록.
+- 운영 반영(2026-12-17, 사용자가 같은 메시지에서 배포까지 지시): 커밋 8e39fb1(`git show --stat`으로 일곱 파일 확인), gh-pages 68ff12d → 2802945, `git push origin main` 1377860..8e39fb1.
+  번들 index-qXiJNU8Q.js 약 40초 뒤 서빙, sw.js도 새 번들. `--live-smoke` 통과(오류 0, 제목 바로 아래 목표 문장).
 
 ---
 
