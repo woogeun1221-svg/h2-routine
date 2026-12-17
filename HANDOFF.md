@@ -23,8 +23,10 @@
 
 ## 남은 일
 
-- 커밋과 배포는 보류(원격 규칙, 이번 지시에는 배포 말이 없음). 배포 뒤 사용자가 앱을 열면 그때 폰의 랩과 명단 기록이 지워진다.
-  "배포해"가 오면 `git add -u` → 커밋 → `git show --stat` 확인 → `npm run deploy` → `git push origin main` → 번들 해시 확인 → `--live-smoke`.
+- 운영 반영(2026-12-17, 사용자 "배포해"): 커밋 ad40708(`git show --stat`으로 열 파일 확인), gh-pages 32085f5 → 68ff12d, `git push origin main` c16a248..ad40708.
+  번들 index-Cp-nRtkD.js 약 30초 뒤 서빙, sw.js도 새 번들. `--live-smoke` 통과(오류 0, 블록 맨 아래 목표 문장, 추이 맨 위 2027 누적). 화면 `/private/tmp/h2-routine-qa/production-today-390.png`.
+- 사용자 폰의 랩과 명단 기록은 새 버전으로 앱을 여는 순간 지워진다(되돌릴 수 없음, 사용자 확인 받음).
+- 사용자 답 대기: 목표 문장 자리(지금 블록 맨 아래, 제목 바로 아래를 원하면 옮김).
 
 ---
 
