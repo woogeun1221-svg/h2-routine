@@ -2,6 +2,7 @@
    statusOf, 스트릭, 알림, 봇 요약 어디에도 들어가지 않고, 기록은 days가 아니라 최상위 키 y2027에만 둔다.
    같은 날 사용자 지시로 세 번 바뀌었다: 따로 탭 → 탭을 없애고 오늘 화면으로(시작도 2027-01-01에서 그날로 당김) → 랩과 신뢰 명단은 화면에서 뺌.
    지금 화면에 나오는 것은 독서와 영화, 새로운 사람, 글(Y27_TODAY) 셋과 운동 한 줄이다.
+   클로드 토큰(매주 소진, 2026-12-17)은 주간 한도를 다 쓴 주를 센다. 주는 월요일부터 일요일이고 y2027.tok에 그 주 월요일 날짜를 둔다.
    운동(매일)은 같은 날 27 담금질에서 되살린 줄이다. y2027에 따로 저장하지 않고 그날 day의 기존 필드(fx, 운동 슬롯 e, 런닝 runs)를 읽는다(y27FxCount).
    y2027: {
      goals: { media, people, posts, rap },                      목표(양의 정수)
@@ -9,13 +10,14 @@
             people: [{ id, d, title? }],
             posts: [{ id, d, title?, kind?, vis? }],            kind: inv | misc, vis: ext | int
             rap: [{ id, d, title? }] },                         화면 없음, 저장된 기록만 보존
-     trust: [{ id, name, log: [{ id, d, memo? }] }]             화면 없음, 저장된 기록만 보존(없으면 빈 배열)
+     trust: [{ id, name, log: [{ id, d, memo? }] }],            화면 없음, 저장된 기록만 보존(없으면 빈 배열)
+     tok: ['2026-12-14', ...]                                   클로드 토큰 주간 한도를 다 쓴 주의 월요일 날짜(오름차순, 겹침 없음)
    }
    rap과 trust는 화면이 있던 몇 시간 사이에 저장된 값을 지우지 않으려고 읽기, 합치기, 내보내기에만 남겼다.
    집계는 날짜(d)가 Y27.start(2026-12-16)부터 Y27.end(2027-12-31)인 기록만 센다. 그 밖 날짜의 기록은 목록에만 남는다.
    읽을 때는 고쳐 읽는다(normalizeY2027): 모양이 틀린 항목은 버리고 빠진 값은 기본값으로 채운다.
    이 키 때문에 저장된 루틴 기록 전체가 무효가 되는 일이 없어야 해서 validateState에는 넣지 않았다. */
-import { daysBetween, shift, exercisedOn } from './logic.js';
+import { daysBetween, shift, exercisedOn, mondayOf } from './logic.js';
 
 export const Y27 = { start: '2026-12-16', end: '2027-12-31', days: 381 }; // days = 시작일부터 마감일까지(양 끝 포함)
 export const Y27_TODAY = ['media', 'people', 'posts'];                    // 화면에 나오는 카운터(오늘 화면 맨 위 블록, 설정의 목표)
@@ -77,10 +79,17 @@ function cleanList(raw, counter, prefix, textKey) {
   return out;
 }
 
+/* 주 목록 고쳐 읽기 — 날짜가 맞는 것만, 그 주 월요일로 맞추고, 겹침을 없애고, 오름차순. */
+function cleanWeeks(raw) {
+  var seen = {};
+  (Array.isArray(raw) ? raw : []).forEach(function (ds) { if (validDate(ds)) seen[mondayOf(ds)] = true; });
+  return Object.keys(seen).sort();
+}
+
 /* 저장된 값, 가져온 값 무엇이든 받아 깨끗한 y2027을 돌려준다. 던지지 않는다. 없으면 빈 기본값. */
 export function normalizeY2027(raw) {
   var src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
-  var out = { goals: defaultGoals(), log: {}, trust: [] };
+  var out = { goals: defaultGoals(), log: {}, trust: [], tok: cleanWeeks(src.tok) };
   var goals = (src.goals && typeof src.goals === 'object') ? src.goals : {};
   var log = (src.log && typeof src.log === 'object') ? src.log : {};
   Y27_COUNTERS.forEach(function (c) {
@@ -121,7 +130,7 @@ export function mergeY2027(baseRaw, incomingRaw) {
   if (!incomingRaw || typeof incomingRaw !== 'object' || Array.isArray(incomingRaw)) return normalizeY2027(baseRaw);
   var inc = normalizeY2027(incomingRaw);
   if (baseRaw === undefined) return inc;
-  var base = normalizeY2027(baseRaw), out = { goals: base.goals, log: {}, trust: [] };
+  var base = normalizeY2027(baseRaw), out = { goals: base.goals, log: {}, trust: [], tok: cleanWeeks(base.tok.concat(inc.tok)) };
   var incGoals = incomingRaw.goals || {};
   Y27_COUNTERS.forEach(function (c) {
     if (validGoal(incGoals[c.key])) out.goals[c.key] = incGoals[c.key];
@@ -194,6 +203,31 @@ export function y27FxCount(state, today) {
     if (exercisedOn(state, ds)) done++;
   }
   return { done: done, days: days };
+}
+
+/* 클로드 토큰(매주 소진) — 주간 한도를 다 쓴 주의 수와 지난 주 수. 주는 월요일부터 일요일.
+   첫 주는 시작일이 속한 주(2026-12-14), 마지막 주는 마감일이 속한 주(2027-12-27)로 모두 55주다. 세기만 하고 판정에는 닿지 않는다. */
+export const Y27_TOK = { name: '클로드 토큰', sub: '매주 소진', unit: '주' };
+export function y27TokInRange(ds) {
+  var w = mondayOf(ds);
+  return w >= mondayOf(Y27.start) && w <= mondayOf(Y27.end);
+}
+export function y27TokOn(y, ds) { return y.tok.indexOf(mondayOf(ds)) >= 0; }
+export function y27TokCount(y, today) {
+  if (today < Y27.start) return { done: 0, weeks: 0 };
+  var first = mondayOf(Y27.start), last = mondayOf(today > Y27.end ? Y27.end : today);
+  return {
+    done: y.tok.filter(function (w) { return w >= first && w <= last; }).length,
+    weeks: daysBetween(first, last) / 7 + 1
+  };
+}
+/* ds가 속한 주를 켜고 끈다. 기간 밖의 주는 받지 않는다(null). 돌려주는 값은 바뀐 뒤의 상태. */
+export function y27TokToggle(y, ds) {
+  if (!validDate(ds) || !y27TokInRange(ds)) return null;
+  var w = mondayOf(ds), i = y.tok.indexOf(w);
+  if (i >= 0) { y.tok.splice(i, 1); return false; }
+  y.tok.push(w); y.tok.sort();
+  return true;
 }
 /* ---------- 기록 바꾸기 (key: 카운터 키) ---------- */
 export function y27Find(y, key, id) {

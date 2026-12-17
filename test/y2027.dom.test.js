@@ -177,6 +177,61 @@ describe('오늘 화면의 2027', () => {
   });
 });
 
+describe('클로드 토큰(매주 소진) 줄', () => {
+  beforeEach(mount);
+  const tokRow = () => document.querySelector('#y27Brief [data-y27="tok"]');
+  function draw(tok, fx) {
+    const h = { add: vi.fn(), patch: vi.fn(), text: vi.fn(), remove: vi.fn(), redraw: vi.fn() };
+    const full = { done: 2, weeks: 14, on: false, thisWeek: true, open: true, start: '2027-03-15', end: '2027-03-21', set: vi.fn(), ...tok };
+    renderY27Today(normalizeY2027(undefined), '2027-03-15', h, fx, full);
+    return full;
+  }
+
+  it('글과 운동 사이: 다 쓴 주 수 / 지난 주 수, 막대, 주 범위, O', () => {
+    draw({}, { done: 3, days: 5, mark: null, isToday: true, set: vi.fn(), openRun: vi.fn() });
+    expect([...brief().querySelectorAll('.y27-brow')].map(r => r.dataset.y27)).toEqual(['media', 'people', 'posts', 'tok', 'fx']);
+    expect(tokRow().querySelector('.y27-bname').textContent).toBe('클로드 토큰매주 소진');
+    expect(tokRow().querySelector('.y27-bval').textContent).toBe('2 / 14주');
+    expect(tokRow().querySelector('.y27-fill').style.width).toBe(2 / 14 * 100 + '%');
+    expect(tokRow().querySelector('.y27-pace').textContent).toBe('이번 주 아직. 주간 한도를 다 쓰면 O.');
+    expect(tokRow().querySelector('.y27-bweek').textContent).toBe('3.15–3.21');
+    expect(tokRow().querySelector('.y27-bfx').getAttribute('aria-pressed')).toBe('false');
+    expect(brief().querySelectorAll('.y27-bplus').length).toBe(3);
+    expect(brief().textContent).not.toContain('·');
+  });
+
+  it('O 한 번으로 그 주 기록, 다시 누르면 해제', () => {
+    const off = draw({});
+    tokRow().querySelector('.y27-bfx').click();
+    expect(off.set).toHaveBeenCalledTimes(1);
+    draw({ on: true, done: 3 });
+    expect(tokRow().querySelector('.y27-bfx').classList.contains('on')).toBe(true);
+    expect(tokRow().querySelector('.y27-bfx').getAttribute('aria-pressed')).toBe('true');
+    expect(tokRow().querySelector('.y27-pace').textContent).toBe('이번 주 소진 완료.');
+    expect(tokRow().querySelector('.y27-bval').textContent).toBe('3 / 14주');
+  });
+
+  it('지난 주를 볼 때는 그 주 문구, 기간 밖의 주는 잠근다', () => {
+    draw({ thisWeek: false, start: '2027-03-08', end: '2027-03-14' });
+    expect(tokRow().querySelector('.y27-pace').textContent).toBe('그 주 기록 없음.');
+    expect(tokRow().querySelector('.y27-bweek').textContent).toBe('3.8–3.14');
+    draw({ thisWeek: false, on: true });
+    expect(tokRow().querySelector('.y27-pace').textContent).toBe('그 주 소진 완료.');
+    const out = draw({ thisWeek: false, open: false, start: '2026-12-07', end: '2026-12-13' });
+    expect(tokRow().querySelector('.y27-bfx').disabled).toBe(true);
+    expect(tokRow().querySelector('.y27-pace').textContent).toBe('집계 전 주.');
+    tokRow().querySelector('.y27-bfx').click();
+    expect(out.set).not.toHaveBeenCalled();
+  });
+
+  it('판정 표시 클래스를 쓰지 않고, 넘기지 않으면 그리지 않는다', () => {
+    draw({ on: true });
+    expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .forge-row, .ft').length).toBe(0);
+    renderY27Today(normalizeY2027(undefined), '2027-03-15', { add: vi.fn(), patch: vi.fn(), text: vi.fn(), remove: vi.fn(), redraw: vi.fn() });
+    expect(tokRow()).toBe(null);
+  });
+});
+
 describe('운동(매일) 줄', () => {
   beforeEach(mount);
   const fxRow = () => document.querySelector('#y27Brief [data-y27="fx"]');

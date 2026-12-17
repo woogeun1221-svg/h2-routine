@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   Y27, Y27_TODAY, Y27_COUNTERS, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
-  y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal, y27FxCount
+  y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal, y27FxCount,
+  y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
@@ -105,6 +106,73 @@ describe('글', () => {
     expect(y27PostInfo(y, '2027-04-01')).toMatchObject({ days: 0, late: false, next: '투자 글' });
     expect(y27PostInfo(y, '2027-02-01')).toBe(null);
     expect(y27PostInfo(normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-03-01' }] } }), '2027-03-02').next).toBe(null);
+  });
+});
+
+describe('클로드 토큰(매주 소진)', () => {
+  it('주는 월요일부터 일요일. 켜면 그 주 월요일 날짜가 남고, 다시 누르면 지워진다', () => {
+    const y = normalizeY2027(undefined);
+    expect(y.tok).toEqual([]);
+    expect(y27TokToggle(y, '2026-12-17')).toBe(true);   // 목요일 → 12.14 주
+    expect(y.tok).toEqual(['2026-12-14']);
+    expect([y27TokOn(y, '2026-12-14'), y27TokOn(y, '2026-12-20'), y27TokOn(y, '2026-12-21')]).toEqual([true, true, false]);
+    expect(y27TokToggle(y, '2027-01-03')).toBe(true);   // 일요일 → 12.28 주
+    expect(y27TokToggle(y, '2026-12-23')).toBe(true);
+    expect(y.tok).toEqual(['2026-12-14', '2026-12-21', '2026-12-28']); // 늘 오름차순
+    expect(y27TokToggle(y, '2026-12-20')).toBe(false);
+    expect(y.tok).toEqual(['2026-12-21', '2026-12-28']);
+  });
+
+  it('다 쓴 주 수 / 지난 주 수: 첫 주는 시작일이 속한 주, 모두 55주', () => {
+    const y = normalizeY2027({ tok: ['2026-12-14', '2026-12-28', '2027-03-15'] });
+    expect(y27TokCount(y, '2026-12-16')).toEqual({ done: 1, weeks: 1 });
+    expect(y27TokCount(y, '2026-12-20')).toEqual({ done: 1, weeks: 1 });
+    expect(y27TokCount(y, '2026-12-21')).toEqual({ done: 1, weeks: 2 });
+    expect(y27TokCount(y, '2027-01-03')).toEqual({ done: 2, weeks: 3 });
+    expect(y27TokCount(y, '2027-03-14')).toEqual({ done: 2, weeks: 13 }); // 오늘 뒤 주는 세지 않는다
+    expect(y27TokCount(y, '2027-03-15')).toEqual({ done: 3, weeks: 14 });
+    expect(y27TokCount(y, '2027-12-31')).toEqual({ done: 3, weeks: 55 });
+    expect(y27TokCount(y, '2028-02-01')).toEqual({ done: 3, weeks: 55 });
+    expect(y27TokCount(y, '2026-12-10')).toEqual({ done: 0, weeks: 0 });
+  });
+
+  it('기간 밖의 주는 받지 않는다', () => {
+    const y = normalizeY2027(undefined);
+    expect([y27TokInRange('2026-12-13'), y27TokInRange('2026-12-14'), y27TokInRange('2028-01-02'), y27TokInRange('2028-01-03')]).toEqual([false, true, true, false]);
+    expect(y27TokToggle(y, '2026-12-13')).toBe(null);
+    expect(y27TokToggle(y, '2028-01-03')).toBe(null);
+    expect(y27TokToggle(y, 'nope')).toBe(null);
+    expect(y.tok).toEqual([]);
+  });
+
+  it('고쳐 읽기: 틀린 값은 버리고, 월요일로 맞추고, 겹침 없이 오름차순', () => {
+    expect(normalizeY2027({ tok: ['2027-01-06', '2026-12-14', '2026-12-16', 'x', 3, null, '2027-02-30'] }).tok).toEqual(['2026-12-14', '2027-01-04']);
+    for (const bad of [undefined, null, 'x', {}, 5]) expect(normalizeY2027({ tok: bad }).tok).toEqual([]);
+  });
+
+  it('내보내기와 가져오기: 주 기록도 실리고 합쳐진다(같은 파일을 두 번 가져와도 겹치지 않는다)', () => {
+    const mine = routine(); ensureY2027(mine).tok = ['2026-12-14', '2027-01-04'];
+    const text = exportText(mine);
+    expect(JSON.parse(text).y2027.tok).toEqual(['2026-12-14', '2027-01-04']);
+    const fresh = freshState('2027-03-16'); ensureY2027(fresh);
+    expect(mergeStates(fresh, importText(text, '2027-03-16')).state.y2027.tok).toEqual(['2026-12-14', '2027-01-04']);
+    const other = routine(); ensureY2027(other).tok = ['2026-12-21', '2027-01-04'];
+    const once = mergeStates(other, importText(text, '2027-03-16')).state;
+    expect(once.y2027.tok).toEqual(['2026-12-14', '2026-12-21', '2027-01-04']);
+    expect(mergeStates(once, importText(text, '2027-03-16')).state.y2027.tok).toEqual(once.y2027.tok);
+    const old = importText(JSON.stringify({ startDate: '2026-06-29', days: {} }), '2027-03-16'); // tok 없는 예전 파일
+    expect(mergeStates(other, old).state.y2027.tok).toEqual(['2026-12-21', '2027-01-04']);
+    expect(mergeY2027(other.y2027, { log: {} }).tok).toEqual(['2026-12-21', '2027-01-04']);
+  });
+
+  it('주 기록은 하루 상태, 스트릭, 이달 정상률, days를 바꾸지 않는다', () => {
+    const state = routine(), t = '2027-03-16';
+    const snap = () => JSON.stringify([state.days, Object.keys(state.days).map(d => statusOf(state, d)), streak(state, t), monthFullRate(state, t)]);
+    const before = snap();
+    const y = ensureY2027(state);
+    y27TokToggle(y, '2027-03-15'); y27TokToggle(y, '2027-03-08');
+    expect(snap()).toBe(before);
+    expect(validateState(state)).toBe(null);
   });
 });
 

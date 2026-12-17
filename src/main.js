@@ -3,7 +3,7 @@ import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import {
   HABITS, WEEKLIES, goalsOf, todayStr, getDay, shift, monthList, shiftMonth, weeklyStatus, statusOf,
-  isSlot, planFor, defaultPlanOffset, exercisedOn
+  isSlot, planFor, defaultPlanOffset, exercisedOn, mondayOf
 } from './logic.js';
 import { buildStatePayload, applyServerPlans } from './botsync.js';
 import { load, save as persist, exportText, importText, freshState, mergeStates } from './storage.js';
@@ -14,7 +14,9 @@ import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
 import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
-import { ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount } from './y2027.js';
+import {
+  ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount, y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
+} from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
 import { createPushClient, pushStatusText } from './push.js';
 import { reflectionArchiveText } from './reflection.js';
@@ -329,6 +331,15 @@ function fxInfo(t) {
   return { done: c.done, days: c.days, mark: exercisedOn(state, day), isToday: day === t, set: setFx, openRun: openRun };
 }
 
+/* 클로드 토큰(매주 소진) 줄 — 보는 날이 속한 주(월~일)를 켜고 끈다. state.y2027.tok만 바꾼다(판정, 스트릭과 무관). */
+function tokInfo(t) {
+  var day = targetDay(), c = y27TokCount(state.y2027, t), wk = mondayOf(day);
+  return {
+    done: c.done, weeks: c.weeks, on: y27TokOn(state.y2027, day), thisWeek: wk === mondayOf(t), open: y27TokInRange(day),
+    start: wk, end: shift(wk, 6), set: y27Do(function (y) { return y27TokToggle(y, targetDay()); }, true)
+  };
+}
+
 /* ---------- tabs ---------- */
 /* 헬스 탭 안의 근력 | 런닝 전환(이 기기 편의 설정). 런닝은 루틴 기록 day.runs에 저장한다. */
 var HEALTH_MODE_KEY = 'h2-routine-health-mode';
@@ -426,7 +437,7 @@ function render() {
   if (activeTab === 'today') {
     if (viewDate && viewDate > t) viewDate = null; // 시계가 뒤로 간 경우 방어
     renderToday(state, t, todayHandlers(), targetDay());
-    renderY27Today(state.y2027, t, y27Handlers(), fxInfo(t)); // 맨 위 2027 카운터 셋과 운동 한 줄. 판정과 무관
+    renderY27Today(state.y2027, t, y27Handlers(), fxInfo(t), tokInfo(t)); // 맨 위 2027 카운터 셋, 클로드 토큰, 운동. 판정과 무관
   } else if (activeTab === 'plan') {
     renderPlan(state, t, planView(), planHandlers());
   } else if (activeTab === 'trends') {

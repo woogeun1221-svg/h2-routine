@@ -405,7 +405,7 @@ async function y27Scenario(browser, origin) {
   assert.equal(await page.evaluate(() => document.querySelector('#screen-today > section').id), 'y27Brief');
   assert.equal(await page.locator('#forgeBlock').count(), 0);
   assert.equal(await page.locator('#y27Brief .y27-brief-note').innerText(), '5일째 / 381일');
-  assert.deepEqual(await page.locator('#y27Brief .y27-bname').allInnerTexts(), ['독서, 영화', '새로운 사람', '글결과물 공유', '운동매일']);
+  assert.deepEqual(await page.locator('#y27Brief .y27-bname').allInnerTexts(), ['독서, 영화', '새로운 사람', '글결과물 공유', '클로드 토큰매주 소진', '운동매일']);
   assert.equal(await pace('media'), '지금 속도면 연말 0개, 기대치보다 1개 뒤');
   assert.equal(await pace('people'), '지금 속도면 연말 0명, 기대치와 같음');
   assert.equal((await page.locator('#y27Brief').innerText()).includes('·'), false);
@@ -496,7 +496,7 @@ async function y27Scenario(browser, origin) {
     assert(m, 'fx 값 모양');
     return [Number(m[1]), Number(m[2])];
   };
-  assert.deepEqual(await page.locator('#y27Brief .y27-brow').evaluateAll(list => list.map(r => r.dataset.y27)), ['media', 'people', 'posts', 'fx']);
+  assert.deepEqual(await page.locator('#y27Brief .y27-brow').evaluateAll(list => list.map(r => r.dataset.y27)), ['media', 'people', 'posts', 'tok', 'fx']);
   const [fx0, fxDays] = await fxDone();
   assert.equal(fxDays, 90);
   assert.equal(await fx.locator('.y27-pace').innerText(), '오늘 아직. 종류 무관, 몸을 쓰면 O.');
@@ -525,6 +525,28 @@ async function y27Scenario(browser, origin) {
   assert.equal(await fx.locator('.y27-bfx').innerText(), '완료');
   assert.equal(await fx.locator('.y27-pace').innerText(), '운동 슬롯 기록으로 인정.');
   await page.locator('#strip .day').nth(13).click();
+  // 클로드 토큰(매주 소진): 글과 운동 사이. O 한 번으로 이번 주(월~일) 기록, 지난 주는 그 주의 날을 열어 채운다. 판정은 그대로
+  const tok = row('tok');
+  assert.equal(await tok.locator('.y27-bval').innerText(), '0 / 14주'); // 2026-12-14 주부터 2027-03-15 주까지
+  assert.equal(await tok.locator('.y27-bweek').innerText(), '3.15–3.21');
+  assert.equal(await tok.locator('.y27-pace').innerText(), '이번 주 아직. 주간 한도를 다 쓰면 O.');
+  await tok.locator('.y27-bfx').click();
+  assert.equal(await tok.locator('.y27-bval').innerText(), '1 / 14주');
+  assert.equal(await tok.locator('.y27-pace').innerText(), '이번 주 소진 완료.');
+  assert.deepEqual((await stored()).y2027.tok, ['2027-03-15']);
+  await page.locator('#strip .day').nth(12).click(); // 3.14 일요일 = 3.8 주
+  assert.equal(await tok.locator('.y27-bweek').innerText(), '3.8–3.14');
+  assert.equal(await tok.locator('.y27-pace').innerText(), '그 주 기록 없음.');
+  await tok.locator('.y27-bfx').click();
+  assert.deepEqual((await stored()).y2027.tok, ['2027-03-08', '2027-03-15']);
+  assert.equal(await tok.locator('.y27-bval').innerText(), '2 / 14주');
+  await tok.locator('.y27-bfx').click();
+  assert.deepEqual((await stored()).y2027.tok, ['2027-03-15']);
+  await page.locator('#strip .day').nth(13).click();
+  assert.equal(await tok.locator('.y27-bfx').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await todaySnap(), before);
+  assert.deepEqual(await judgeColors(), []);
+  await page.screenshot({ path: path.join(report, 'y27-today-tok-on-390.png') });
   // 런닝 기록 → 은 헬스 탭 런닝 화면
   await fx.locator('.y27-bgo').click();
   assert.equal(await page.locator('#runScreen').isVisible(), true);
@@ -580,6 +602,7 @@ async function y27Scenario(browser, origin) {
   assert.deepEqual(JSON.parse(exported).y2027, full.y2027);
   assert.deepEqual(JSON.parse(exported).y2027.log.rap, keptRap);
   assert.deepEqual(JSON.parse(exported).y2027.trust, keptTrust);
+  assert.deepEqual(JSON.parse(exported).y2027.tok, ['2027-03-15']);
   await page.locator('#resetBtn').click();
   await page.locator('#resetConfirmBtn').click();
   saved = await stored();
@@ -623,7 +646,7 @@ async function y27Scenario(browser, origin) {
   assert.deepEqual(saved.y2027.trust, []);
   assert(!dialogs.some(message => message.startsWith('가져오기 실패')));
   await tab('today');
-  assert.equal(await page.locator('#y27Brief .y27-brow').count(), 4);
+  assert.equal(await page.locator('#y27Brief .y27-brow').count(), 5);
 
   // 폰 폭 320: 넘침 없음, 탭 한 줄, +1 터치 영역
   promptAnswer = exported;
@@ -682,9 +705,10 @@ async function y27Scenario(browser, origin) {
       assert.equal(await page.evaluate(() => document.querySelector('#screen-today > section').id), 'y27Brief');
       assert.equal(await page.locator('#y27Brief').isVisible(), date <= '2027-12-31');
       if (date <= '2027-12-31') {
-        assert.deepEqual(await page.locator('#y27Brief .y27-bname').allInnerTexts(), ['독서, 영화', '새로운 사람', '글결과물 공유', '운동매일']);
+        assert.deepEqual(await page.locator('#y27Brief .y27-bname').allInnerTexts(), ['독서, 영화', '새로운 사람', '글결과물 공유', '클로드 토큰매주 소진', '운동매일']);
         assert.equal(await page.locator('#y27Brief .y27-bplus').count(), 3);
         assert.equal(await page.locator('#y27Brief [data-y27="fx"] .y27-bfx').count(), 1); // 운동(매일) 줄
+        assert.deepEqual(await page.locator('#y27Brief .y27-brow').evaluateAll(list => list.map(r => r.dataset.y27)), ['media', 'people', 'posts', 'tok', 'fx']); // 클로드 토큰은 글과 운동 사이
         assert.equal(await page.evaluate(() => document.getElementById('y27Brief').nextElementSibling.className), 'strip-section'); // 최근 14일은 2027 블록 바로 아래
         assert.equal((await page.locator('#y27Brief').innerText()).includes('·'), false);
         assert.equal(await page.locator('#y27More, #y27Rap, #y27Trust, .y27-card, .y27-trow').count(), 0); // 랩과 신뢰 명단은 화면에서 뺌

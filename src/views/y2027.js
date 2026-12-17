@@ -1,4 +1,4 @@
-/* 오늘 화면 맨 위의 2027 카운터(#y27Brief): 독서와 영화, 새로운 사람, 글 세 줄과 운동(매일) 한 줄.
+/* 오늘 화면 맨 위의 2027 카운터(#y27Brief): 독서와 영화, 새로운 사람, 글 세 줄, 클로드 토큰(매주 소진) 한 줄, 운동(매일) 한 줄.
    판정이 아니라 현황판이라 정상, 최소, 미달 색을 쓰지 않는다(중립 색과 숫자만).
    y: state.y2027(고쳐 읽은 값), t: 오늘.
    h: { add(key) → 기록, patch(key, id, {d, kind, vis}), text(key, id, 글), remove(key, id), redraw() }
@@ -6,9 +6,11 @@
    펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다.
    랩 카드와 신뢰 명단은 2026-12-16에 사용자 지시로 화면에서 뺐다(저장된 기록은 y2027에 그대로 남는다).
    운동 줄은 같은 날 27 담금질에서 되살렸다. fx: { done, days, mark, isToday, set(true | null), openRun() } — 없으면 그리지 않는다.
-   mark는 보는 날의 운동 기록('slot' | 'run' | 'manual' | null), O는 보는 날에 남는다(지난 날을 열어 채울 수 있다). */
+   mark는 보는 날의 운동 기록('slot' | 'run' | 'manual' | null), O는 보는 날에 남는다(지난 날을 열어 채울 수 있다).
+   클로드 토큰 줄(2026-12-17)은 글과 운동 사이. tok: { done, weeks, on, thisWeek, open, start, end, set() } — 없으면 그리지 않는다.
+   on은 보는 날이 속한 주(월~일, start~end)를 다 썼는지, open은 그 주가 집계 기간 안인지, set()은 그 주를 켜고 끈다. */
 import {
-  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27Sorted, y27Find
+  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, Y27_TOK, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27Sorted, y27Find
 } from '../y2027.js';
 
 var ui = { open: {}, edit: null };
@@ -27,11 +29,11 @@ function ymd(ds) { return ds.slice(2, 4) + '.' + md(ds); }
 function editing(scope) { return ui.edit && ui.edit.scope === scope ? ui.edit : null; }
 
 /* 기간(Y27.start부터 Y27.end) 밖에서는 블록을 숨긴다. */
-export function renderY27Today(y, t, h, fx) {
+export function renderY27Today(y, t, h, fx, tok) {
   if (ui.edit && !y27Find(y, ui.edit.scope, ui.edit.id)) ui.edit = null;
   var live = t >= Y27.start && t <= Y27.end;
   var brief = document.getElementById('y27Brief');
-  if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h, fx); }
+  if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h, fx, tok); }
 }
 
 /* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리. */
@@ -49,7 +51,7 @@ function barEl(count, goal, pace) {
 
 /* ---------- 오늘 화면 맨 위 블록 ----------
    카운터 한 줄 = 이름, 현재 수 / 목표, 막대, 속도 한 줄, +1. '기록 n'을 누르면 그 줄 아래에 목록이 펼쳐진다. */
-function renderBrief(root, y, t, h, fx) {
+function renderBrief(root, y, t, h, fx, tok) {
   var head = el('div', 'y27-brief-head');
   var title = el('div', 'y27-brief-title', '2027');
   title.appendChild(el('span', 'y27-brief-note num', y27Pace(0, 1, t).elapsed + '일째 / ' + Y27.days + '일'));
@@ -92,8 +94,40 @@ function renderBrief(root, y, t, h, fx) {
     if (open) row.appendChild(entryList(y, h, key, list, c));
     rows.appendChild(row);
   });
+  if (tok) rows.appendChild(tokRow(tok));
   if (fx) rows.appendChild(fxRow(fx));
   root.appendChild(rows);
+}
+
+/* 클로드 토큰(매주 소진) — 한 줄: 이름, 다 쓴 주 수 / 지난 주 수, 막대, 그 주 상태 한마디와 주 범위, O. */
+function tokRow(tok) {
+  var row = el('div', 'y27-brow'); row.dataset.y27 = 'tok';
+  var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
+  var name = el('span', 'y27-bname', Y27_TOK.name);
+  name.appendChild(el('span', 'card-sub', Y27_TOK.sub));
+  var val = el('span', 'y27-bval num');
+  val.append(el('b', '', String(tok.done)), ' / ' + tok.weeks + Y27_TOK.unit);
+  top.append(name, val);
+  var bar = el('div', 'y27-bar'), fill = el('div', 'y27-fill');
+  fill.style.width = Math.min(100, tok.weeks ? tok.done / tok.weeks * 100 : 0) + '%';
+  bar.appendChild(fill); bar.setAttribute('aria-hidden', 'true');
+  main.append(top, bar);
+
+  var o = btn('btn y27-bfx' + (tok.on ? ' on' : ''), 'O');
+  o.setAttribute('aria-label', '클로드 토큰 주간 한도 소진 O');
+  if (!tok.open) o.disabled = true;
+  else {
+    o.setAttribute('aria-pressed', String(!!tok.on));
+    o.addEventListener('click', function () { tok.set(); });
+  }
+  line.append(main, o);
+
+  var which = tok.thisWeek ? '이번 주' : '그 주';
+  var text = !tok.open ? '집계 전 주.' : tok.on ? which + ' 소진 완료.' : (tok.thisWeek ? '이번 주 아직. 주간 한도를 다 쓰면 O.' : '그 주 기록 없음.');
+  var foot = el('div', 'y27-bfoot');
+  foot.append(el('span', 'y27-pace', text), el('span', 'y27-bweek num', md(tok.start) + '–' + md(tok.end)));
+  row.append(line, foot);
+  return row;
 }
 
 /* 운동(매일) — 한 줄: 이름, 한 날 수 / 지난 일수, 막대, 그날 상태 한마디, O. 운동 슬롯이나 런닝을 기록한 날은 이미 한 것으로 보고 O를 잠근다. */
