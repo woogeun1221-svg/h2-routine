@@ -4,13 +4,13 @@
    h: { add(key) → 기록, patch(key, id, {d, kind, vis}), text(key, id, 글), remove(key, id), redraw() }
    add와 text는 저장만 하고 다시 그리지 않는다. +1은 한 번 누르면 저장이 끝나고, 제목과 종류는 그 아래 칸에서 골라도 되고 안 골라도 된다.
    펼침과 고치는 중인 기록은 이 화면의 임시 상태(ui)라 저장하지 않는다.
-   랩 카드와 신뢰 명단은 2026-12-16에 사용자 지시로 화면에서 뺐다(저장된 기록은 y2027에 그대로 남는다).
+   랩 카드와 신뢰 명단은 2026-12-16에 사용자 지시로 화면에서 뺐고, 2026-12-17에 저장된 기록까지 지웠다.
    운동 줄은 같은 날 27 담금질에서 되살렸다. fx: { done, days, mark, isToday, set(true | null), openRun() } — 없으면 그리지 않는다.
    mark는 보는 날의 운동 기록('slot' | 'run' | 'manual' | null), O는 보는 날에 남는다(지난 날을 열어 채울 수 있다).
    클로드 토큰 줄(2026-12-17)은 글과 운동 사이. tok: { done, weeks, on, thisWeek, open, start, end, set() } — 없으면 그리지 않는다.
    on은 보는 날이 속한 주(월~일, start~end)를 다 썼는지, open은 그 주가 집계 기간 안인지, set()은 그 주를 켜고 끈다. */
 import {
-  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, Y27_TOK, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27GapText, y27PostInfo, y27Sorted, y27Find
+  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, Y27_TOK, Y27_CREED, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27GapText, y27PostInfo, y27Sorted, y27Find
 } from '../y2027.js';
 
 var ui = { open: {}, edit: null };
@@ -64,6 +64,11 @@ function renderBrief(root, y, t, h, fx, tok) {
   if (tok) rows.appendChild(tokRow(tok, h));
   if (fx) rows.appendChild(fxRow(fx, h));
   root.appendChild(rows);
+
+  // 블록 맨 아래: 이 숫자들이 향하는 목표 문장(2026-12-17, 사용자 글 그대로)
+  var creed = el('p', 'y27-creed');
+  creed.append(el('b', '', Y27_CREED.lead), ' ' + Y27_CREED.body);
+  root.appendChild(creed);
 }
 
 /* 줄 뼈대. spec: { key, name, sub, done, total, unit, ratio, tick?, hints: [노드], action: 버튼, detail(): [노드] } */

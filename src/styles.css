@@ -886,6 +886,11 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .y27-bfx:disabled { opacity: 1; font-size: 13px; cursor: default; }
 .y27-bweek { flex: 0 0 auto; min-height: 32px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
 .y27-brief .btn:focus-visible { outline-color: var(--muted); }
+.y27-creed {
+  margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 13px; line-height: 1.65; color: var(--muted); word-break: keep-all;
+}
+.y27-creed b { color: var(--text); font-weight: 700; }
 
 /* ---------- 룰 설명 접는 칸 (오늘 화면 맨 아래, 2026-12-17) ---------- */
 .rule-fold { margin-top: 2px; }
@@ -895,6 +900,8 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 /* ---------- 추이 화면의 2027 누적 (2026-12-17) ----------
    판정 색(빨강, 황동, 파랑)을 쓰지 않는다. 밝기만: 한 것 = 글자색, 비운 것 = 중간 회색, 남은 것 = 헤어라인. */
 .y27t { margin-top: 28px; }
+.y27t:first-child { margin-top: 6px; }
+.y27t:not([hidden]) + .reflection-history { margin-top: 28px; }
 .y27t-card { margin-top: 10px; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .y27t-block { padding: 14px 0; border-top: 1px solid var(--line); }
 .y27t-block:first-child { border-top: none; }

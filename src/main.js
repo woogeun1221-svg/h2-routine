@@ -16,7 +16,7 @@ import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
 import { renderY27Trends } from './views/y2027Trends.js';
 import {
-  ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount, y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
+  ensureY2027, y27HasRetired, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount, y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
 } from './y2027.js';
 import { createReminderClient, reminderStatusText, parseConnectCode } from './reminders.js';
 import { createPushClient, pushStatusText } from './push.js';
@@ -31,7 +31,9 @@ registerSW({
 });
 
 var state = load(todayStr());
-ensureY2027(state); // 2027 탭 기록(최상위 y2027) — 없던 기록은 빈 값으로 시작한다. 시작, 초기화, 가져오기 뒤에만 고쳐 읽는다
+var y27Retired = y27HasRetired(state.y2027); // 랩과 신뢰 명단(2026-12-17에 지움)이 저장된 값에 남아 있는가
+ensureY2027(state); // 2027 기록(최상위 y2027) — 없던 기록은 빈 값으로 시작한다. 시작, 초기화, 가져오기 뒤에만 고쳐 읽는다
+if (y27Retired) { try { persist(state); } catch (e) {} } // 남아 있으면 고쳐 읽은 값으로 바로 덮어써 지운다
 function emptyUndo() {
   var u = {};
   HABITS.forEach(function (h) { u[h.key] = []; });

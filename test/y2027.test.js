@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   Y27, Y27_TODAY, Y27_COUNTERS, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
   y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal, y27FxCount,
-  y27TokCount, y27TokOn, y27TokInRange, y27TokToggle, y27Cumulative, y27TokWeeks, y27FxDays
+  y27TokCount, y27TokOn, y27TokInRange, y27TokToggle, y27Cumulative, y27TokWeeks, y27FxDays, y27HasRetired, Y27_CREED
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
@@ -16,12 +16,10 @@ const routine = () => ({
 });
 
 describe('normalizeY2027 — 고쳐 읽기', () => {
-  it('키가 없으면 빈 기록, 기본 목표, 빈 명단', () => {
+  it('키가 없으면 빈 기록과 기본 목표', () => {
     const y = normalizeY2027(undefined);
-    expect(y.goals).toEqual({ media: 100, people: 20, posts: 26, rap: 4 });
-    expect(Object.keys(y.log)).toEqual(['media', 'people', 'posts', 'rap']);
-    Y27_COUNTERS.forEach(c => expect(y.log[c.key]).toEqual([]));
-    expect(y.trust).toEqual([]); // 기본 명단은 코드에 두지 않는다
+    expect(y).toEqual({ goals: { media: 100, people: 20, posts: 26 }, log: { media: [], people: [], posts: [] }, tok: [] });
+    expect(Y27_COUNTERS.map(c => c.key)).toEqual(['media', 'people', 'posts']);
   });
 
   it('틀린 모양은 던지지 않고 버리거나 기본값으로 채운다', () => {
@@ -29,23 +27,35 @@ describe('normalizeY2027 — 고쳐 읽기', () => {
       expect(normalizeY2027(bad).goals.media).toBe(100);
     }
     const y = normalizeY2027({
-      goals: { media: 50, people: -1, posts: 2.5, rap: '4' },
+      goals: { media: 50, people: -1, posts: 2.5 },
       log: { media: [{ id: 'a', d: '2027-02-30' }, { id: 'b', d: '2027-02-28', title: '  책  ', kind: 'nope' }, 'x', null,
-        { id: 'b', d: '2027-03-01' }, { d: '2027-03-02', kind: 'film', vis: 'ext' }], posts: 'oops' },
-      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }, { d: 'bad' }] }, { name: '' }, 7]
+        { id: 'b', d: '2027-03-01' }, { d: '2027-03-02', kind: 'film', vis: 'ext' }], posts: 'oops' }
     });
-    expect(y.goals).toEqual({ media: 50, people: 20, posts: 26, rap: 4 });
+    expect(y.goals).toEqual({ media: 50, people: 20, posts: 26 });
     expect(y.log.media).toEqual([{ id: 'b', d: '2027-02-28', title: '책' }, { id: 'media:5', d: '2027-03-02', kind: 'film' }]);
     expect(y.log.posts).toEqual([]);
-    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-01-05', memo: 'NAND 글' }] }]);
   });
 
-  it('화면에서 뺀 랩과 신뢰 명단도 저장돼 있던 값은 그대로 읽는다', () => {
-    const y = normalizeY2027({ log: { rap: [{ id: 'r1', d: '2026-12-16', title: '1벌스' }] },
-      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }, { id: 'p2', name: '사람 둘', log: [] }] });
-    expect(y.log.rap).toEqual([{ id: 'r1', d: '2026-12-16', title: '1벌스' }]);
-    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }, { id: 'p2', name: '사람 둘', log: [] }]);
-    expect(normalizeY2027({ trust: [] }).trust).toEqual([]);
+  it('랩과 신뢰 명단(2026-12-17에 지움)은 저장돼 있어도 읽지 않는다. 다른 기록은 그대로', () => {
+    const stored = { goals: { media: 120, rap: 6 }, tok: ['2026-12-14'],
+      log: { media: [{ id: 'm1', d: '2026-12-16', title: '원칙' }], rap: [{ id: 'r1', d: '2026-12-16', title: '1벌스' }] },
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }, { id: 'p2', name: '사람 둘', log: [] }] };
+    const y = normalizeY2027(stored);
+    expect(y).toEqual({ goals: { media: 120, people: 20, posts: 26 }, log: { media: [{ id: 'm1', d: '2026-12-16', title: '원칙' }], people: [], posts: [] }, tok: ['2026-12-14'] });
+    expect(JSON.stringify(y)).not.toMatch(/rap|trust|벌스|사람 하나|NAND/);
+  });
+
+  it('지운 항목이 저장된 값에 남아 있는지 알아낸다(남아 있으면 앱이 시작할 때 바로 다시 저장해 지운다)', () => {
+    expect(y27HasRetired({ trust: [] })).toBe(true); // 앞 버전은 빈 명단도 저장했다
+    expect(y27HasRetired({ log: { rap: [] } })).toBe(true);
+    expect(y27HasRetired({ goals: { rap: 4 } })).toBe(true);
+    for (const clean of [undefined, null, 'x', [], {}, normalizeY2027(undefined), { goals: { media: 100 }, log: { media: [] }, tok: [] }]) {
+      expect(y27HasRetired(clean)).toBe(false);
+    }
+    const state = routine();
+    state.y2027 = { log: { rap: [{ id: 'r1', d: '2026-12-16' }] }, trust: [{ id: 'p1', name: '사람 하나', log: [] }] };
+    expect(y27HasRetired(ensureY2027(state))).toBe(false); // 고쳐 읽은 뒤에는 없다
+    expect(exportText(state)).not.toMatch(/rap|trust|사람 하나/);
   });
 });
 
@@ -88,6 +98,10 @@ describe('집계와 속도', () => {
 
   it('화면에 나오는 카운터는 독서와 영화, 새로운 사람, 글 셋', () => {
     expect(Y27_TODAY).toEqual(['media', 'people', 'posts']);
+  });
+
+  it('블록 맨 아래 목표 문장은 사용자가 준 글 그대로', () => {
+    expect(Y27_CREED.lead + ' ' + Y27_CREED.body).toBe('폴라라이즈. 뾰족함을 목표로, 볼록한 베팅을 고르자. 극단적인 N과 S를 바탕으로 좋은 수익률 및 주변 지인들로부터의 신뢰를.');
   });
 
   it('문구에 가운뎃점이 없다', () => {
@@ -269,17 +283,17 @@ describe('기록 바꾸기', () => {
   });
 
   it('종류가 없는 카운터에는 종류가 붙지 않고, 모르는 키는 아무것도 바꾸지 않는다', () => {
-    const y = normalizeY2027({ trust: [{ id: 'p1', name: '사람 하나', log: [] }] });
+    const y = normalizeY2027(undefined);
     const e = y27Add(y, 'people', '2027-03-15');
     y27Patch(y, 'people', e.id, { kind: 'book', vis: 'ext', text: '새 사람' });
     expect(y.log.people[0]).toEqual({ id: e.id, d: '2027-03-15', title: '새 사람' });
-    for (const key of ['nope', 't:p1', 'trust']) {
+    for (const key of ['nope', 'rap', 't:p1', 'trust', 'tok']) {
       expect(y27Add(y, key, '2027-03-15')).toBe(null);
       expect(y27Find(y, key, e.id)).toBe(null);
       expect(y27Patch(y, key, e.id, { text: 'x' })).toBe(null);
       expect(y27Remove(y, key, e.id)).toBe(false);
     }
-    expect(y.trust).toEqual([{ id: 'p1', name: '사람 하나', log: [] }]); // 명단은 화면에서 건드릴 길이 없다
+    expect(y).toEqual({ ...normalizeY2027(undefined), log: { media: [], people: [{ id: e.id, d: '2027-03-15', title: '새 사람' }], posts: [] } });
   });
 
   it('목록은 최근 날짜가 위, 같은 날은 나중에 넣은 것이 위', () => {
@@ -321,20 +335,20 @@ describe('내보내기와 가져오기', () => {
     const y = ensureY2027(state);
     y.log.media.push({ id: 'm1', d: '2027-01-03', title: '원칙', kind: 'book' }, { id: 'm2', d: '2027-02-01', kind: 'film' });
     y.log.posts.push({ id: 'w1', d: '2027-01-10', title: 'NAND', kind: 'inv', vis: 'ext' });
-    y.log.rap.push({ id: 'r1', d: '2027-02-14' });
+    y.log.people.push({ id: 'n1', d: '2027-02-14', title: '새 사람' });
     y.goals.media = 120;
-    y.trust.push({ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-02-02', memo: 'NAND 글' }] }, { id: 'x1', name: '새 사람', log: [] });
+    y.tok.push('2027-01-04');
     return state;
   };
 
-  it('내보낸 JSON에 y2027이 들어 있다(화면에서 뺀 랩과 명단 기록도 같이)', () => {
+  it('내보낸 JSON에 y2027이 들어 있다', () => {
     const out = JSON.parse(exportText(used())).y2027;
     expect(out.log.media.length).toBe(2);
-    expect(out.log.rap).toEqual([{ id: 'r1', d: '2027-02-14' }]);
-    expect(out.trust.map(p => p.name)).toEqual(['사람 하나', '새 사람']);
+    expect(Object.keys(out)).toEqual(['goals', 'log', 'tok']);
+    expect(Object.keys(out.log)).toEqual(['media', 'people', 'posts']);
   });
 
-  it('내보내기, 초기화, 가져오기 뒤 2027 기록이 그대로 돌아온다(랩과 명단 기록도 같이)', () => {
+  it('내보내기, 초기화, 가져오기 뒤 2027 기록이 그대로 돌아온다', () => {
     const original = used(), text = exportText(original);
     const fresh = freshState('2027-03-16');
     ensureY2027(fresh);
@@ -357,24 +371,33 @@ describe('내보내기와 가져오기', () => {
   });
 
   it('합치기: 같은 id는 가져온 쪽, 없는 건 보탠다. 목표는 가져온 파일에 있는 것만 따른다', () => {
-    const base = normalizeY2027({ goals: { media: 150, rap: 6 }, log: { media: [{ id: 'm1', d: '2027-01-03', title: '옛 제목' }, { id: 'm9', d: '2027-03-01' }] },
-      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l0', d: '2027-01-01' }] }, { id: 'p2', name: '사람 둘', log: [] }, { id: 'mine', name: '내가 넣은 사람', log: [] }] });
-    const out = mergeY2027(base, { goals: { media: 120 }, log: { media: [{ id: 'm1', d: '2027-01-04', title: '새 제목' }, { id: 'm2', d: '2027-02-01' }] },
-      trust: [{ id: 'p3', name: '사람 셋', log: [] }, { id: 'p1', name: '사람 하나 새 이름', log: [{ id: 'l1', d: '2027-02-02' }] }] });
-    expect(out.goals).toEqual({ media: 120, people: 20, posts: 26, rap: 6 });
+    const base = normalizeY2027({ goals: { media: 150, posts: 30 }, log: { media: [{ id: 'm1', d: '2027-01-03', title: '옛 제목' }, { id: 'm9', d: '2027-03-01' }] } });
+    const out = mergeY2027(base, { goals: { media: 120 }, log: { media: [{ id: 'm1', d: '2027-01-04', title: '새 제목' }, { id: 'm2', d: '2027-02-01' }] } });
+    expect(out.goals).toEqual({ media: 120, people: 20, posts: 30 });
     expect(out.log.media).toEqual([{ id: 'm1', d: '2027-01-04', title: '새 제목' }, { id: 'm9', d: '2027-03-01' }, { id: 'm2', d: '2027-02-01' }]);
-    expect(out.trust.map(p => p.name)).toEqual(['사람 셋', '사람 하나 새 이름', '사람 둘', '내가 넣은 사람']); // 가져온 순서가 앞, 이 기기에만 있는 사람은 뒤
-    expect(out.trust[1].log.map(e => e.id)).toEqual(['l0', 'l1']);
     expect(base.log.media[0].title).toBe('옛 제목'); // 원본은 안 바뀐다
   });
 
-  it('가져온 y2027이 깨졌거나 명단이 빠져 있으면 이 기기 명단과 이름을 건드리지 않는다', () => {
+  it('예전 내보내기 파일에 랩과 신뢰 명단이 들어 있어도 가져오지 않는다. 나머지 기록은 가져온다', () => {
+    const oldFile = JSON.stringify({ startDate: '2026-06-29', days: {}, y2027: { goals: { rap: 8 },
+      log: { media: [{ id: 'm7', d: '2027-01-20', title: '옛 파일의 책' }], rap: [{ id: 'r1', d: '2026-12-16', title: '1벌스' }] },
+      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: 'NAND 글' }] }] } });
+    const mine = used();
+    const merged = mergeStates(mine, importText(oldFile, '2027-03-16')).state;
+    expect(merged.y2027.log.media.map(e => e.id)).toEqual(['m1', 'm2', 'm7']);
+    expect(Object.keys(merged.y2027)).toEqual(['goals', 'log', 'tok']);
+    expect(JSON.stringify(merged.y2027)).not.toMatch(/rap|trust|벌스|사람 하나/);
+    const fresh = freshState('2027-03-16'); ensureY2027(fresh);
+    expect(JSON.stringify(mergeStates(fresh, importText(oldFile, '2027-03-16')).state.y2027)).not.toMatch(/rap|trust|벌스|사람 하나/);
+  });
+
+  it('가져온 y2027이 깨졌거나 일부만 있으면 이 기기 기록과 목표를 건드리지 않는다', () => {
     const mine = used().y2027;
     for (const bad of [null, 'x', [], 3]) expect(mergeY2027(mine, bad)).toEqual(mine);
-    const partial = mergeY2027(mine, { log: { rap: [{ id: 'r2', d: '2027-05-01' }] } });
-    expect(partial.trust).toEqual(mine.trust);
+    const partial = mergeY2027(mine, { log: { people: [{ id: 'n2', d: '2027-05-01' }] } });
     expect(partial.goals).toEqual(mine.goals);
-    expect(partial.log.rap.map(e => e.id)).toEqual(['r1', 'r2']);
+    expect(partial.tok).toEqual(mine.tok);
+    expect(partial.log.people.map(e => e.id)).toEqual(['n1', 'n2']);
     const state = mergeStates(used(), { ...importText(JSON.stringify({ startDate: '2026-06-29', days: {} }), '2027-03-16'), y2027: null }).state;
     expect(state.y2027).toEqual(mine);
   });

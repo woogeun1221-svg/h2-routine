@@ -122,6 +122,9 @@
 
     <!-- ================= 추이 ================= -->
     <div id="screen-trends" style="display:none">
+      <!-- 2027 누적(2026-12-17): 카운터 셋의 누적 선과 기대치 선, 클로드 토큰 주별 칸, 운동 날짜별 칸. 판정과 무관, 중립 색. 같은 날 사용자 지시로 추이 맨 위 -->
+      <section id="y27Trends" class="y27t" aria-label="2027 누적" hidden></section>
+
       <section id="reflectionHistory" class="reflection-history" aria-label="하루 만족도 기록"></section>
       <div class="cal-section">
         <div class="strip-head">
@@ -181,9 +184,6 @@
         </div>
         <div class="table-note">슬롯 = 운동 슬롯을 한 평일 / 슬롯 조건이 있던 평일(시간표 시작일부터). 송은 X = 송은 X 일수.</div>
       </div>
-
-      <!-- 2027 누적(2026-12-17): 카운터 셋의 누적 선과 기대치 선, 클로드 토큰 주별 칸, 운동 달력. 판정과 무관, 중립 색 -->
-      <section id="y27Trends" class="y27t" aria-label="2027 누적" hidden></section>
 
       <!-- 27 담금질(2026-12-16 접음): 기록 보관용 장부. 접은 날까지만 판정한다 -->
       <details id="forgeFold" class="archive-fold" hidden>

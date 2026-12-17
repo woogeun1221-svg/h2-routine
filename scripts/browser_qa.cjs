@@ -229,7 +229,8 @@ async function v2Scenario(browser, origin) {
   assert((await page.locator('#calGrid button.combo').count()) > 0);
   assert.equal(await page.locator('#routineStreaks').isVisible(), true);
   // 27 담금질 장부: 2026-12-16에 접은 뒤 추이 맨 아래 접는 칸의 보관용(접혀 있고, 펼치면 네 항목)
-  assert.equal(await page.evaluate(() => document.querySelector('#screen-trends > section').id), 'reflectionHistory');
+  // 2026-12-17: 추이 맨 위는 2027 누적(사용자 지시), 그다음이 만족도 기록
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#screen-trends > section')].slice(0, 2).map(n => n.id)), ['y27Trends', 'reflectionHistory']);
   assert.equal(await page.locator('#forgeFold').evaluate(el => el.open), false);
   assert.equal(await page.locator('#forgeFold .ft-row').count(), 4);
   assert((await page.locator('#habitBody td:first-child').allInnerTexts()).includes('운동'));
@@ -324,7 +325,7 @@ async function botSyncScenario(browser, origin) {
 }
 
 /* 2027 카운터(2026-12-16) — 따로 탭 없이 오늘 화면 맨 위 블록에 독서와 영화, 새로운 사람, 글 세 줄.
-   랩과 신뢰 명단은 같은 날 화면에서 뺐다(앞 버전이 저장한 기록은 지우지 않고 내보내기와 가져오기에 실려 다닌다).
+   랩과 신뢰 명단은 같은 날 화면에서 뺐고, 2026-12-17에 사용자 확인을 받고 저장된 기록까지 지웠다(앱이 시작할 때 지우고, 예전 파일에서도 가져오지 않는다).
    운동(매일) 줄은 같은 날 27 담금질에서 되살렸다(그날 day.fx, 판정과 무관). 최근 14일은 2027 블록 바로 아래로 올렸다.
    집계는 2026-12-16부터. 시드는 y2027 키가 없는 기존 사용자 기록.
    확인: 판정 불변, 기존 기록 보존, 내보내기와 초기화와 가져오기 복원, 예전 형식 가져오기, 2026-12-20과 2027-03-15의 속도 표시,
@@ -397,11 +398,11 @@ async function y27Scenario(browser, origin) {
   let saved = await stored();
   assert.deepEqual(saved.days, y27Seed.days);
   assert.equal(saved.startDate, y27Seed.startDate);
-  assert.deepEqual(saved.y2027.goals, { media: 100, people: 20, posts: 26, rap: 4 });
-  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0, 0]);
+  assert.deepEqual(saved.y2027.goals, { media: 100, people: 20, posts: 26 });
+  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0]);
   assert.deepEqual(await page.locator('.tabbar .tab span').allInnerTexts(), ['오늘', '시간표', '추이', '헬스', '설정']); // 2027 탭은 없다
   assert.equal(await page.locator('#y27Brief').isHidden(), true);
-  assert.deepEqual(saved.y2027.trust, []); // 기본 명단을 새로 만들지 않는다
+  assert.deepEqual(Object.keys(saved.y2027), ['goals', 'log', 'tok']); // 랩과 명단 자리는 만들지 않는다
 
   // B. 2026-12-20: 지금부터 시작(12.16 = 1일째). 오늘 화면 맨 위에 세 줄, 2026년 12월 기록도 센다
   await page.clock.setFixedTime(kst('2026-12-20T10:00:00'));
@@ -415,7 +416,7 @@ async function y27Scenario(browser, origin) {
   assert.equal(await row('media').locator('.y27-bhint').innerText(), '기대치보다 1개 뒤');
   assert.equal(await row('people').locator('.y27-bhint').count(), 0);
   const foldedHeight = (await page.locator('#y27Brief').boundingBox()).height;
-  assert(foldedHeight < 420, '접힌 2027 블록 높이 ' + foldedHeight);
+  assert(foldedHeight < 500, '접힌 2027 블록 높이 ' + foldedHeight); // 줄 다섯 개와 맨 아래 목표 문장까지
   await page.screenshot({ path: path.join(report, 'y27-today-folded-390.png') });
   assert.equal(await pace('media'), '지금 속도면 연말 0개, 기대치보다 1개 뒤');
   assert.equal(await pace('people'), '지금 속도면 연말 0명, 기대치와 같음');
@@ -430,22 +431,28 @@ async function y27Scenario(browser, origin) {
   assert.deepEqual(await judgeColors(), []);
   await page.screenshot({ path: path.join(report, 'y27-today-2026-12-20-390.png') });
 
-  // C. 2027-03-15: 90일째. 앞 버전(랩 카드와 신뢰 명단이 화면에 있던 때)이 저장해 둔 기록이 있는 기기로 만든다
-  const keptRap = [{ id: 'r1', d: '2026-12-16', title: '1벌스' }];
-  const keptTrust = [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: '건넨 글' }] }, { id: 'p2', name: '사람 둘', log: [] }];
+  // C. 2027-03-15: 90일째. 앞 버전(랩 카드와 신뢰 명단이 있던 때)이 저장해 둔 기록이 남은 기기로 만든다.
+  //    새 버전은 시작하자마자 그 기록을 저장소에서 지운다(아무것도 누르지 않아도). 다른 2027 기록과 루틴 기록은 그대로
+  const oldRap = [{ id: 'r1', d: '2026-12-16', title: '1벌스' }];
+  const oldTrust = [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2026-12-16', memo: '건넨 글' }] }, { id: 'p2', name: '사람 둘', log: [] }];
+  const beforeWipe = await stored();
   await page.evaluate(([rap, trust]) => {
     const data = JSON.parse(localStorage.getItem('h2-routine-v1'));
-    data.y2027.log.rap = rap; data.y2027.trust = trust;
+    data.y2027.log.rap = rap; data.y2027.trust = trust; data.y2027.goals.rap = 4;
     localStorage.setItem('h2-routine-v1', JSON.stringify(data));
-  }, [keptRap, keptTrust]);
+  }, [oldRap, oldTrust]);
+  assert((await page.evaluate(() => localStorage.getItem('h2-routine-v1'))).includes('사람 하나'));
   await page.clock.setFixedTime(kst('2027-03-15T10:00:00'));
   await page.reload({ waitUntil: 'networkidle' });
-  const keptOk = async () => {
-    const y = (await stored()).y2027;
-    assert.deepEqual(y.log.rap, keptRap);
-    assert.deepEqual(y.trust, keptTrust);
+  const goneOk = async () => {
+    const raw = await page.evaluate(() => localStorage.getItem('h2-routine-v1'));
+    assert.equal(/"rap"|"trust"|사람 하나|사람 둘|1벌스|건넨 글/.test(raw), false, '랩이나 신뢰 명단 기록이 저장소에 남음');
+    assert.deepEqual(Object.keys(JSON.parse(raw).y2027), ['goals', 'log', 'tok']);
   };
-  await keptOk();
+  await goneOk();
+  saved = await stored();
+  assert.deepEqual(saved.y2027.log.media, beforeWipe.y2027.log.media); // 12.20에 넣은 기록은 그대로
+  assert.deepEqual(saved.days, beforeWipe.days);
   // 먼저 오늘 화면의 판정을 찍어 둔다
   const before = await todaySnap();
   assert.equal(before.streak !== '', true);
@@ -495,8 +502,12 @@ async function y27Scenario(browser, origin) {
   saved = await stored();
   assert.deepEqual(saved.y2027.log.posts.map(e => [e.d, e.title, e.kind, e.vis]), [['2027-03-15', 'NAND 사이클', 'inv', 'ext']]);
   assert.deepEqual(saved.y2027.log.people.map(e => [e.d, e.title]), [['2027-03-15', '새로 만난 사람']]);
-  await keptOk(); // 화면에서 뺀 랩과 명단 기록은 +1과 삭제를 거쳐도 그대로
+  await goneOk();
 
+  // 2027 블록 맨 아래의 목표 문장
+  assert.equal(await page.locator('#y27Brief .y27-creed').innerText(),
+    '폴라라이즈. 뾰족함을 목표로, 볼록한 베팅을 고르자. 극단적인 N과 S를 바탕으로 좋은 수익률 및 주변 지인들로부터의 신뢰를.');
+  assert.equal(await page.evaluate(() => document.getElementById('y27Brief').lastElementChild.className), 'y27-creed');
   // 화면 순서: 2027 블록 → 최근 14일 → 연속 생존과 이달 정상 → 하루 만족도 → … → 카드
   assert.deepEqual(await page.evaluate(() => [...document.getElementById('screen-today').children]
     .map(n => n.id || n.className).filter(k => ['y27Brief', 'strip-section', 'chips', 'reflection', 'cards'].includes(k))),
@@ -610,6 +621,7 @@ async function y27Scenario(browser, origin) {
   // 추이: 2027 누적(카운터 셋의 누적 선, 클로드 토큰 주별 칸, 운동 날짜별 칸). 읽기 전용, 중립 색
   await tab('trends');
   const tblock = key => page.locator(`#y27Trends [data-y27t="${key}"]`);
+  assert.equal(await page.evaluate(() => document.getElementById('screen-trends').firstElementChild.id), 'y27Trends'); // 추이 맨 위
   assert.deepEqual(await page.locator('#y27Trends .y27t-block').evaluateAll(list => list.map(b => b.dataset.y27t)), ['media', 'people', 'posts', 'tok', 'fx']);
   assert.equal(await page.locator('#y27Trends .strip-head .legend').innerText(), '90일째 / 381일');
   assert.equal(await tblock('media').locator('.y27t-val').innerText(), '3 / 100개');
@@ -624,7 +636,7 @@ async function y27Scenario(browser, origin) {
   assert.equal(await tblock('fx').locator('.y27t-val').innerText(), fx0 + ' / 90일');
   // 그림을 누르면 그날(그 주) 값이 아래 한 줄에
   const pressAt = async (locator, fx, fy = 0.5) => {
-    await locator.scrollIntoViewIfNeeded();
+    await locator.evaluate(node => node.scrollIntoView({ block: 'center' })); // 아래 탭 바에 가리지 않게 화면 가운데로
     const box = await locator.boundingBox();
     await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
     await page.mouse.down(); await page.mouse.up();
@@ -658,25 +670,24 @@ async function y27Scenario(browser, origin) {
   await page.screenshot({ path: path.join(report, 'y27-settings-390.png'), fullPage: true });
   await tab('today');
   assert.equal(await val('media'), '3 / 120개');
-  await keptOk();
+  await goneOk();
   assert.deepEqual(await todaySnap(), before);
 
-  // 3. 내보내기 → 기록 초기화 → 가져오기: 2027 기록이 그대로 돌아온다(화면에서 뺀 랩과 명단 기록도 같이)
+  // 3. 내보내기 → 기록 초기화 → 가져오기: 2027 기록이 그대로 돌아온다
   const full = await stored();
   await tab('settings');
   await page.locator('#exportBtn').click();
   await page.waitForFunction(() => window.__clip);
   const exported = await page.evaluate(() => window.__clip);
   assert.deepEqual(JSON.parse(exported).y2027, full.y2027);
-  assert.deepEqual(JSON.parse(exported).y2027.log.rap, keptRap);
-  assert.deepEqual(JSON.parse(exported).y2027.trust, keptTrust);
+  assert.equal(/"rap"|"trust"/.test(exported), false); // 내보내기 파일에도 없다
   assert.deepEqual(JSON.parse(exported).y2027.tok, ['2027-03-15']);
   await page.locator('#resetBtn').click();
   await page.locator('#resetConfirmBtn').click();
   saved = await stored();
   assert.deepEqual(saved.days, {});
-  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0, 0]);
-  assert.deepEqual(saved.y2027.trust, []);
+  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0]);
+  assert.equal(saved.y2027.trust, undefined);
   await tab('today');
   assert.equal(await val('media'), '0 / 100개');
   await tab('settings');
@@ -690,9 +701,18 @@ async function y27Scenario(browser, origin) {
   await tab('today');
   assert.equal(await val('media'), '3 / 120개');
   assert.equal(await val('posts'), '1 / 26편');
-  await keptOk();
+  await goneOk();
   assert.deepEqual(await todaySnap(), before); // 2. 기존 기록도 그대로 보인다
 
+  // 랩과 신뢰 명단이 든 예전 내보내기 파일을 가져와도 그 기록은 들어오지 않는다(나머지 2027 기록은 합쳐진다)
+  await tab('settings');
+  dialogs.length = 0;
+  promptAnswer = JSON.stringify({ ...JSON.parse(exported), y2027: { ...JSON.parse(exported).y2027, trust: oldTrust,
+    log: { ...JSON.parse(exported).y2027.log, rap: oldRap } } });
+  await page.locator('#importBtn').click();
+  assert(dialogs.some(message => message.startsWith('가져오기 완료')));
+  await goneOk();
+  assert.deepEqual((await stored()).y2027, full.y2027);
   // 4. 예전 형식(y2027 없는 v1 내보내기) 가져오기: 2027 기록이 있는 상태에서도, 초기화 뒤에도 성공
   await tab('settings');
   dialogs.length = 0;
@@ -710,8 +730,8 @@ async function y27Scenario(browser, origin) {
   await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('h2-routine-v1')).days['2026-06-01']);
   saved = await stored();
   assert.equal(saved.startDate, '2026-06-01');
-  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0, 0]);
-  assert.deepEqual(saved.y2027.trust, []);
+  assert.deepEqual(Object.values(saved.y2027.log).map(list => list.length), [0, 0, 0]);
+  assert.equal(saved.y2027.trust, undefined);
   assert(!dialogs.some(message => message.startsWith('가져오기 실패')));
   await tab('today');
   assert.equal(await page.locator('#y27Brief .y27-brow').count(), 5);
@@ -784,6 +804,7 @@ async function y27Scenario(browser, origin) {
         assert.equal(await page.locator('#y27Brief .y27-bmain[aria-expanded="false"]').count(), 5); // 줄은 접혀 있다
         assert.equal(await page.locator('#y27Brief .y27-pace').count(), 0);
         assert.equal(await page.locator('#ruleFold').evaluate(el => el.open), false);
+        assert((await page.locator('#y27Brief .y27-creed').innerText()).startsWith('폴라라이즈.')); // 블록 맨 아래 목표 문장
         assert.equal((await page.locator('#y27Brief').innerText()).includes('·'), false);
         assert.equal(await page.locator('#y27More, #y27Rap, #y27Trust, .y27-card, .y27-trow').count(), 0); // 랩과 신뢰 명단은 화면에서 뺌
         await page.screenshot({ path: path.join(report, 'production-today-390.png') });
@@ -802,6 +823,7 @@ async function y27Scenario(browser, origin) {
       await page.screenshot({ path: path.join(report, 'production-plan-390.png'), fullPage: true });
       await page.locator('[data-tab="trends"]').click();
       assert.equal(await page.locator('#y27Trends').isVisible(), true);
+      assert.equal(await page.evaluate(() => document.getElementById('screen-trends').firstElementChild.id), 'y27Trends'); // 추이 맨 위
       assert.equal(await page.locator('#y27Trends .y27t-block').count(), 5); // 2027 누적
       assert.equal(await page.locator('#y27Trends .y27t-week').count(), 55);
       assert.equal(await page.locator('#reflectionHistory .reflection-stats').count(), 1);

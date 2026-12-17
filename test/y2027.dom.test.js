@@ -80,16 +80,23 @@ describe('오늘 화면의 2027', () => {
     expect(brief().querySelectorAll('.y27-bhint').length).toBe(0);
   });
 
-  it('랩과 신뢰 명단은 저장된 기록이 있어도 화면에 나오지 않고, 기록은 그대로 남는다', () => {
-    const y = normalizeY2027({ log: { rap: [{ id: 'r1', d: '2027-02-14', title: '1벌스' }] },
-      trust: [{ id: 'p1', name: '사람 하나', log: [{ id: 'l1', d: '2027-03-02', memo: 'NAND 글' }] }] });
-    const kept = JSON.stringify({ rap: y.log.rap, trust: y.trust });
-    app(y, '2027-03-15');
+  it('맨 아래에 목표 문장: 첫 낱말은 굵게, 나머지는 사용자가 준 글 그대로', () => {
+    app(normalizeY2027(undefined), '2027-03-15');
+    const creed = brief().querySelector('.y27-creed');
+    expect(creed.textContent).toBe('폴라라이즈. 뾰족함을 목표로, 볼록한 베팅을 고르자. 극단적인 N과 S를 바탕으로 좋은 수익률 및 주변 지인들로부터의 신뢰를.');
+    expect(creed.querySelector('b').textContent).toBe('폴라라이즈.');
+    expect(brief().lastElementChild).toBe(creed); // 줄들 아래, 블록의 맨 끝
+    expect(creed.previousElementSibling.className).toBe('y27-brows');
+    app(normalizeY2027(undefined), '2026-12-15'); // 기간 밖에서는 블록과 함께 숨는다
+    expect(brief().querySelector('.y27-creed')).toBe(null);
+  });
+
+  it('랩과 신뢰 명단은 화면 어디에도 없다', () => {
+    app(normalizeY2027(undefined), '2027-03-15');
     ['media', 'people', 'posts'].forEach(key => row(key).querySelector('.y27-bplus').click());
     expect(document.querySelector('[data-y27="rap"]')).toBe(null);
     expect(document.querySelectorAll('.y27-card, .y27-quarters, .y27-trow, #y27More, #y27Rap, #y27Trust').length).toBe(0);
-    expect(document.body.textContent).not.toMatch(/랩|벌스|신뢰|사람 하나|NAND/);
-    expect(JSON.stringify({ rap: y.log.rap, trust: y.trust })).toBe(kept);
+    expect(document.body.textContent).not.toMatch(/랩|벌스|신뢰 명단|건넨 날/);
   });
 
   it('지금(2026-12-16)부터 시작: 첫날부터 +1과 속도가 보이고, 그 전과 2027이 끝난 뒤에는 숨는다', () => {
@@ -365,7 +372,7 @@ describe('설정의 2027 목표', () => {
   }
 
   it('목표치 세 줄(랩 없음), 유효한 값만 저장', () => {
-    const y = normalizeY2027({ goals: { media: 120, rap: 6 } });
+    const y = normalizeY2027({ goals: { media: 120 } });
     const h = settings(y);
     const rows = [...document.querySelectorAll('#y27GoalRows .goal-row')];
     expect(rows.map(r => r.dataset.y27Goal)).toEqual(['media', 'people', 'posts']);
@@ -379,7 +386,7 @@ describe('설정의 2027 목표', () => {
     expect(alert).toHaveBeenCalled();
     expect(inputs[0].value).toBe('120');
     expect(y.goals.media).toBe(120);
-    expect(y.goals.rap).toBe(6); // 화면에 없는 목표는 저장된 값 그대로
+    expect(y.goals).toEqual({ media: 120, people: 20, posts: 30 });
     expect(document.body.textContent).not.toMatch(/랩|신뢰/);
     vi.unstubAllGlobals();
   });
