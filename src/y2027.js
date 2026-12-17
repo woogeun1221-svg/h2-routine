@@ -229,6 +229,37 @@ export function y27TokToggle(y, ds) {
   y.tok.push(w); y.tok.sort();
   return true;
 }
+
+/* ---------- 추이 화면의 2027 누적(2026-12-17) ----------
+   모두 읽기 전용 계산이다. 오늘 뒤의 날과 주는 future, 오늘(이번 주)이 아직이면 open, 지나간 빈 칸은 miss. */
+/* 카운터의 날짜별 누적 — cum[i] = 시작 뒤 i일째 날까지의 누적 수(0번째 = 시작일). 시작 전에는 빈 배열, 마감 뒤에는 381칸에서 멈춘다.
+   오늘 뒤 날짜로 적힌 기록은 마지막 칸에 넣어 끝값이 y27Count와 같게 한다. */
+export function y27Cumulative(y, key, today) {
+  if (today < Y27.start) return [];
+  var last = today > Y27.end ? Y27.end : today, n = daysBetween(Y27.start, last) + 1, per = [];
+  for (var i = 0; i < n; i++) per.push(0);
+  y.log[key].forEach(function (e) { if (inY27(e.d)) per[Math.min(n - 1, daysBetween(Y27.start, e.d))]++; });
+  var sum = 0;
+  return per.map(function (v) { sum += v; return sum; });
+}
+/* 클로드 토큰 주별 칸 — 55주. { start, end, state: done | open | miss | future } */
+export function y27TokWeeks(y, today) {
+  var out = [], first = mondayOf(Y27.start), lastWeek = mondayOf(Y27.end), cur = mondayOf(today);
+  for (var w = first; w <= lastWeek; w = shift(w, 7)) {
+    var done = y.tok.indexOf(w) >= 0;
+    out.push({ start: w, end: shift(w, 6), state: done ? 'done' : (today < Y27.start || w > cur ? 'future' : (w === cur ? 'open' : 'miss')) });
+  }
+  return out;
+}
+/* 운동 날짜별 칸 — 381일. { ds, mark: slot | run | manual | null, state: done | open | miss | future } */
+export function y27FxDays(state, today) {
+  var out = [];
+  for (var ds = Y27.start; ds <= Y27.end; ds = shift(ds, 1)) {
+    var future = ds > today, mark = future ? null : exercisedOn(state, ds);
+    out.push({ ds: ds, mark: mark, state: future ? 'future' : (mark ? 'done' : (ds === today ? 'open' : 'miss')) });
+  }
+  return out;
+}
 /* ---------- 기록 바꾸기 (key: 카운터 키) ---------- */
 export function y27Find(y, key, id) {
   return y27Counter(key) ? (y.log[key].filter(function (e) { return e.id === id; })[0] || null) : null;

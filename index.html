@@ -51,12 +51,13 @@
         <div class="strip" id="strip"></div>
       </div>
 
-      <section id="reflection" class="card reflection-card" aria-label="하루 만족도"></section>
-
+      <!-- 연속 생존, 이달 정상: 2026-12-17에 최근 14일 바로 아래로 올림(같은 성격의 지표를 한곳에) -->
       <div class="chips">
         <div class="chip">연속 생존<b id="streak">0일</b></div>
         <div class="chip">이달 정상<b id="fullRate">—</b></div>
       </div>
+
+      <section id="reflection" class="card reflection-card" aria-label="하루 만족도"></section>
 
       <div class="banner" id="banner">
         <b id="bannerHead">어제 미달.</b> 오늘은 거를 수 없는 날. 최소 포지션(<span id="bannerMins">30, 5, 5</span>, 가슴 펴기와 송은 룰 포함)은 무조건 채운다.
@@ -68,14 +69,20 @@
 
       <div class="cards" id="cards"></div>
 
+      <!-- 룰 설명: 2026-12-17부터 포지션 숫자 한 줄만 보이고 나머지는 접는 칸 -->
       <div class="rule-note">
-        <b>정상 포지션</b> <span id="goalFullNums">100, 20, 20</span> &nbsp;/&nbsp; <b>최소 포지션</b> <span id="goalMinNums">30, 5, 5</span><br>
-        <b>운동 슬롯 룰</b> 평일은 시간표의 슬롯 하나(아침, 점심, 저녁런닝)를 해야 정상이다. 비우면 그날은 최소 포지션까지만. 주말은 송은 시간이라 슬롯 조건이 없다.<br>
-        <b>송은 룰</b> 짜증이 올라오면 해결 먼저, 감정은 나중. X는 그 자체로 그날 미달이다.<br>
-        <b>가슴 펴기 룰</b> 하루 내내 가슴을 당당히 펴고 있는가. 저녁에 O를 눌러야 그날 통과이고, X나 미응답은 그날 미달이다.<br>
-        <b>투자 원칙 룰</b> 매주 한 번 정독하고 검토한다. 언제든 체크할 수 있고 목요일이나 금요일을 권장한다. 금요일까지 미완료면 그날 미달이다.<br>
-        룰은 하나. <b>두 번 연속 거르지 않는다.</b> 흩뿌려도 된다. 20×5도 100이다.<br>
-        빠뜨린 날은 위의 ‹ › 나 14일 칸으로 돌아가 채운다. 수치만 고쳐지고 판정 기준은 그날 기준 그대로다.
+        <b>정상 포지션</b> <span id="goalFullNums">100, 20, 20</span> &nbsp;/&nbsp; <b>최소 포지션</b> <span id="goalMinNums">30, 5, 5</span>
+        <details class="note-fold rule-fold" id="ruleFold">
+          <summary>룰 보기</summary>
+          <div class="rule-body">
+            <b>운동 슬롯 룰</b> 평일은 시간표의 슬롯 하나(아침, 점심, 저녁런닝)를 해야 정상이다. 비우면 그날은 최소 포지션까지만. 주말은 송은 시간이라 슬롯 조건이 없다.<br>
+            <b>송은 룰</b> 짜증이 올라오면 해결 먼저, 감정은 나중. X는 그 자체로 그날 미달이다.<br>
+            <b>가슴 펴기 룰</b> 하루 내내 가슴을 당당히 펴고 있는가. 저녁에 O를 눌러야 그날 통과이고, X나 미응답은 그날 미달이다.<br>
+            <b>투자 원칙 룰</b> 매주 한 번 정독하고 검토한다. 언제든 체크할 수 있고 목요일이나 금요일을 권장한다. 금요일까지 미완료면 그날 미달이다.<br>
+            룰은 하나. <b>두 번 연속 거르지 않는다.</b> 흩뿌려도 된다. 20×5도 100이다.<br>
+            빠뜨린 날은 위의 ‹ › 나 14일 칸으로 돌아가 채운다. 수치만 고쳐지고 판정 기준은 그날 기준 그대로다.
+          </div>
+        </details>
       </div>
     </div>
 
@@ -174,6 +181,9 @@
         </div>
         <div class="table-note">슬롯 = 운동 슬롯을 한 평일 / 슬롯 조건이 있던 평일(시간표 시작일부터). 송은 X = 송은 X 일수.</div>
       </div>
+
+      <!-- 2027 누적(2026-12-17): 카운터 셋의 누적 선과 기대치 선, 클로드 토큰 주별 칸, 운동 달력. 판정과 무관, 중립 색 -->
+      <section id="y27Trends" class="y27t" aria-label="2027 누적" hidden></section>
 
       <!-- 27 담금질(2026-12-16 접음): 기록 보관용 장부. 접은 날까지만 판정한다 -->
       <details id="forgeFold" class="archive-fold" hidden>

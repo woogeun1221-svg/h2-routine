@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   Y27, Y27_TODAY, Y27_COUNTERS, normalizeY2027, ensureY2027, mergeY2027, y27Count, y27Pace, y27PaceText,
   y27GapText, y27PostInfo, y27Sorted, y27Add, y27Patch, y27Remove, y27Find, y27SetGoal, y27FxCount,
-  y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
+  y27TokCount, y27TokOn, y27TokInRange, y27TokToggle, y27Cumulative, y27TokWeeks, y27FxDays
 } from '../src/y2027.js';
 import { statusOf, streak, monthFullRate, daysBetween } from '../src/logic.js';
 import { validateState, importText, exportText, mergeStates, freshState } from '../src/storage.js';
@@ -202,6 +202,53 @@ describe('운동(매일)', () => {
     state.days['2027-03-13'].fx = true; state.days['2027-03-14'].fx = true;
     expect(snap()).toBe(before);
     expect(validateState(state)).toBe(null);
+  });
+});
+
+describe('추이 화면의 2027 누적 계산', () => {
+  it('날짜별 누적: 시작일이 0번째, 오늘까지만, 끝값은 집계 수와 같다', () => {
+    const y = normalizeY2027({ log: { media: [
+      { id: 'a', d: '2026-12-16' }, { id: 'b', d: '2026-12-18' }, { id: 'c', d: '2026-12-18' },
+      { id: 'x', d: '2026-12-10' },  // 시작 전: 안 센다
+      { id: 'f', d: '2026-12-25' }   // 오늘 뒤 날짜로 적힌 기록: 마지막 칸에 넣어 집계 수와 맞춘다
+    ] } });
+    expect(y27Cumulative(y, 'media', '2026-12-20')).toEqual([1, 1, 3, 3, 4]);
+    expect(y27Cumulative(y, 'media', '2026-12-20').slice(-1)[0]).toBe(y27Count(y, 'media'));
+    expect(y27Cumulative(y, 'media', '2026-12-16')).toEqual([4]);
+    expect(y27Cumulative(y, 'people', '2026-12-18')).toEqual([0, 0, 0]);
+    expect(y27Cumulative(y, 'media', '2026-12-15')).toEqual([]);
+    const end = y27Cumulative(y, 'media', '2028-03-01');
+    expect([end.length, end[380], end[9]]).toEqual([381, 4, 4]);
+  });
+
+  it('클로드 토큰 주별 칸: 55주, 다 쓴 주, 비운 주, 이번 주, 남은 주', () => {
+    const y = normalizeY2027({ tok: ['2026-12-14', '2026-12-28'] });
+    const weeks = y27TokWeeks(y, '2027-01-06'); // 1.4 주
+    expect(weeks.length).toBe(55);
+    expect(weeks.slice(0, 5).map(w => [w.start, w.end, w.state])).toEqual([
+      ['2026-12-14', '2026-12-20', 'done'], ['2026-12-21', '2026-12-27', 'miss'], ['2026-12-28', '2027-01-03', 'done'],
+      ['2027-01-04', '2027-01-10', 'open'], ['2027-01-11', '2027-01-17', 'future']
+    ]);
+    expect(weeks[54]).toEqual({ start: '2027-12-27', end: '2028-01-02', state: 'future' });
+    expect(weeks.filter(w => w.state === 'done').length).toBe(y27TokCount(y, '2027-01-06').done);
+    expect(y27TokWeeks(y, '2028-02-01').filter(w => w.state === 'miss').length).toBe(53);
+    expect(y27TokWeeks(normalizeY2027(undefined), '2026-12-10').every(w => w.state === 'future')).toBe(true);
+  });
+
+  it('운동 날짜별 칸: 381일, 한 날, 안 한 날, 오늘, 남은 날', () => {
+    const state = { ...routine(), days: {
+      '2026-12-16': { e: 'am' }, '2026-12-17': { runs: [{ km: 5, min: 30 }] }, '2026-12-18': { fx: true }, '2026-12-19': { p: 100 },
+      '2026-12-22': { fx: true } // 오늘 뒤: 아직 남은 날
+    } };
+    const days = y27FxDays(state, '2026-12-20');
+    expect(days.length).toBe(381);
+    expect(days.slice(0, 6).map(d => [d.ds, d.mark, d.state])).toEqual([
+      ['2026-12-16', 'slot', 'done'], ['2026-12-17', 'run', 'done'], ['2026-12-18', 'manual', 'done'],
+      ['2026-12-19', null, 'miss'], ['2026-12-20', null, 'open'], ['2026-12-21', null, 'future']
+    ]);
+    expect(days[6].state).toBe('future');
+    expect(days[380].ds).toBe('2027-12-31');
+    expect(days.filter(d => d.state === 'done').length).toBe(y27FxCount(state, '2026-12-20').done);
   });
 });
 

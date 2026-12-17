@@ -785,8 +785,8 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 
 /* ---------- 2027 카운터 (2026-12-16, 오늘 화면 맨 위) ----------
    판정이 아니라 현황판이다. 빨강, 황동, 파랑을 쓰지 않고 면의 밝기와 글자 굵기만으로 구분한다. */
-.y27-bar { position: relative; height: 6px; margin-top: 12px; border-radius: 3px; background: var(--surface3); }
-.y27-fill { height: 100%; border-radius: 3px; background: var(--text); opacity: .82; }
+.y27-bar { display: block; position: relative; height: 6px; margin-top: 12px; border-radius: 3px; background: var(--surface3); }
+.y27-fill { display: block; height: 100%; border-radius: 3px; background: var(--text); opacity: .82; }
 .y27-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); opacity: .6; }
 .y27-pace { margin-top: 10px; font-size: 13px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
 .y27-extra { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
@@ -846,19 +846,31 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .y27-brief-title { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }
 .y27-brief-note { margin-left: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--faint); }
 .y27-brows { margin-top: 6px; }
-.y27-brow { padding: 12px 0; border-top: 1px solid var(--line); }
+.y27-brow { padding: 7px 0; border-top: 1px solid var(--line); }
 .y27-brow:first-child { border-top: none; }
 .y27-brow:last-child { padding-bottom: 0; }
 .y27-bline { display: flex; align-items: center; gap: 12px; }
-.y27-bmain { flex: 1 1 auto; min-width: 0; }
-.y27-btop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.y27-bmain {
+  flex: 1 1 auto; min-width: 0; display: block; padding: 6px 0; background: none; border: 0;
+  text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.y27-bmain:focus-visible { outline: 2px solid var(--muted); outline-offset: 3px; border-radius: 6px; }
+.y27-btop { display: flex; align-items: baseline; gap: 8px; }
+.y27-bname { flex: 1 1 auto; min-width: 0; }
+.y27-bcaret { flex: 0 0 auto; font-size: 15px; line-height: 1; color: var(--faint); transition: transform .15s; }
+.y27-brow.open .y27-bcaret { transform: rotate(90deg); }
+.y27-bhint { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.y27-bhint .y27-gap { font-size: 12px; color: var(--muted); }
+.y27-bdetail { padding-bottom: 4px; }
+.y27-bdetail > .y27-pace { margin-top: 2px; font-size: 12px; color: var(--faint); }
+.y27-bdetail > .y27-list { margin-top: 8px; }
 .y27-bname { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
 .y27-bname .card-sub { margin-left: 6px; }
 .y27-bval { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--faint); }
 .y27-bval b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .y27-brow .y27-bar { height: 4px; margin-top: 7px; }
 .y27-brow .y27-tick { top: -3px; bottom: -3px; }
-.y27-bfoot { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.y27-bfoot { margin-top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .y27-bfoot .y27-pace { margin-top: 0; font-size: 12px; color: var(--faint); }
 .y27-btoggle {
   flex: 0 0 auto; min-height: 32px; padding: 0 0 0 8px; background: none; border: 0;
@@ -866,11 +878,54 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 }
 .y27-btoggle:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
 .y27-brow .y27-extra { margin-top: 0; }
-.y27-bplus { flex: 0 0 64px; min-height: 52px; font-size: 16px; font-weight: 700; background: var(--surface3); }
+.y27-bplus { flex: 0 0 60px; min-height: 46px; font-size: 16px; font-weight: 700; background: var(--surface3); }
 .y27-bplus:active { background: var(--line2); }
-.y27-bfx { flex: 0 0 64px; min-height: 52px; font-size: 16px; font-weight: 700; background: var(--surface3); }
+.y27-bfx { flex: 0 0 60px; min-height: 46px; font-size: 16px; font-weight: 700; background: var(--surface3); }
 .y27-bfx:active { background: var(--line2); }
 .y27-bfx.on { background: var(--text); border-color: var(--text); color: var(--bg); }
 .y27-bfx:disabled { opacity: 1; font-size: 13px; cursor: default; }
 .y27-bweek { flex: 0 0 auto; min-height: 32px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
 .y27-brief .btn:focus-visible { outline-color: var(--muted); }
+
+/* ---------- 룰 설명 접는 칸 (오늘 화면 맨 아래, 2026-12-17) ---------- */
+.rule-fold { margin-top: 2px; }
+.rule-fold > summary { padding: 0; min-height: 32px; }
+.rule-body { margin-top: 4px; }
+
+/* ---------- 추이 화면의 2027 누적 (2026-12-17) ----------
+   판정 색(빨강, 황동, 파랑)을 쓰지 않는다. 밝기만: 한 것 = 글자색, 비운 것 = 중간 회색, 남은 것 = 헤어라인. */
+.y27t { margin-top: 28px; }
+.y27t-card { margin-top: 10px; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.y27t-block { padding: 14px 0; border-top: 1px solid var(--line); }
+.y27t-block:first-child { border-top: none; }
+.y27t-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.y27t-name { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
+.y27t-name .card-sub { margin-left: 6px; }
+.y27t-val { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--faint); }
+.y27t-val b { font-size: 15px; font-weight: 700; color: var(--text); }
+.y27t-plot { margin-top: 8px; touch-action: pan-y; cursor: crosshair; }
+.y27t-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.y27t-base { stroke: var(--line2); stroke-width: 1; }
+.y27t-expected { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; opacity: .7; }
+.y27t-line { stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.y27t-dot { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.y27t-cross { stroke: var(--line2); stroke-width: 1; }
+.y27t-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--faint); }
+.y27t-cap { margin-top: 6px; min-height: 17px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.y27t-weeks { display: flex; gap: 1px; margin-top: 10px; padding: 6px 0; touch-action: pan-y; cursor: crosshair; }
+.y27t-week { flex: 1 1 0; min-width: 0; height: 16px; border-radius: 2px; }
+.y27t-week.done, .y27t-sw.done { background: var(--text); opacity: .88; }
+.y27t-week.miss, .y27t-sw.miss { background: rgba(255,255,255,.24); }
+.y27t-week.future, .y27t-sw.future { background: var(--line); }
+.y27t-week.open { box-shadow: inset 0 0 0 1px var(--muted); }
+.y27t-week.pick { outline: 1px solid var(--text); outline-offset: 1px; }
+.y27t-months { position: relative; height: 14px; margin-top: 8px; font-size: 10px; color: var(--faint); }
+.y27t-months span { position: absolute; top: 0; }
+.y27t-months + .y27t-plot { margin-top: 2px; }
+.y27t-day.done { fill: var(--text); opacity: .88; }
+.y27t-day.miss { fill: rgba(255,255,255,.24); }
+.y27t-day.future { fill: var(--line); }
+.y27t-day.open { fill: none; stroke: var(--muted); stroke-width: .8; }
+.y27t-pick { fill: none; stroke: var(--text); stroke-width: 1; }
+.y27t-legend { display: flex; gap: 12px; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.y27t-sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }

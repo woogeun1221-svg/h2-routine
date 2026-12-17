@@ -14,6 +14,7 @@ import { renderSettings } from './views/settings.js';
 import { renderRun } from './views/run.js';
 import { renderY27Today, closeY27Edit } from './views/y2027.js';
 import { renderY27Settings } from './views/y2027Settings.js';
+import { renderY27Trends } from './views/y2027Trends.js';
 import {
   ensureY2027, y27Add, y27Patch, y27Remove, y27SetGoal, y27FxCount, y27TokCount, y27TokOn, y27TokInRange, y27TokToggle
 } from './y2027.js';
@@ -311,7 +312,7 @@ function y27Do(fn, redraw) {
 }
 function y27Handlers() {
   return {
-    add: y27Do(function (y, key) { return y27Add(y, key, todayStr()); }, false),
+    add: y27Do(function (y, key) { return y27Add(y, key, targetDay()); }, false), // 보는 날 날짜로(지난 날을 열어 밀린 기록을 넣는다)
     patch: y27Do(y27Patch, true),
     text: y27Do(function (y, key, id, text) { return y27Patch(y, key, id, { text: text }); }, false),
     remove: y27Do(y27Remove, true),
@@ -448,6 +449,7 @@ function render() {
         downloadTextFile(reflectionArchiveText(state, todayStr()), 'h2-reflection-archive-' + todayStr() + '.md', 'text/markdown');
       }
     });
+    renderY27Trends(state, t); // 2027 누적(읽기 전용). 판정과 무관
   } else if (activeTab === 'iron') {
     renderHealth();
   } else {

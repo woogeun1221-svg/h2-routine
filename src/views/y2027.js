@@ -10,7 +10,7 @@
    클로드 토큰 줄(2026-12-17)은 글과 운동 사이. tok: { done, weeks, on, thisWeek, open, start, end, set() } — 없으면 그리지 않는다.
    on은 보는 날이 속한 주(월~일, start~end)를 다 썼는지, open은 그 주가 집계 기간 안인지, set()은 그 주를 켜고 끈다. */
 import {
-  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, Y27_TOK, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27PostInfo, y27Sorted, y27Find
+  Y27, Y27_TODAY, Y27_TEXT_MAX, Y27_FX, Y27_TOK, inY27, y27Counter, y27Count, y27Pace, y27PaceText, y27GapText, y27PostInfo, y27Sorted, y27Find
 } from '../y2027.js';
 
 var ui = { open: {}, edit: null };
@@ -36,21 +36,22 @@ export function renderY27Today(y, t, h, fx, tok) {
   if (brief) { brief.replaceChildren(); brief.hidden = !live; if (live) renderBrief(brief, y, t, h, fx, tok); }
 }
 
-/* 진행 막대 — 채움은 현재 수 / 목표, 눈금은 오늘까지의 기대치 자리. */
-function barEl(count, goal, pace) {
-  var bar = el('div', 'y27-bar');
-  var fill = el('div', 'y27-fill'); fill.style.width = Math.min(100, goal ? count / goal * 100 : 0) + '%';
+/* 진행 막대 — 채움은 ratio(0~1), 눈금 tick(0~1)은 오늘까지의 기대치 자리. 줄 머리 버튼 안에 들어가므로 span으로 만든다. */
+function barEl(ratio, tick) {
+  var bar = el('span', 'y27-bar');
+  var fill = el('span', 'y27-fill'); fill.style.width = Math.max(0, Math.min(100, ratio * 100)) + '%';
   bar.appendChild(fill);
-  if (pace.phase === 'run') {
-    var tick = el('i', 'y27-tick'); tick.style.left = Math.min(100, pace.elapsed / Y27.days * 100) + '%';
-    bar.appendChild(tick);
+  if (tick !== undefined) {
+    var mark = el('i', 'y27-tick'); mark.style.left = Math.min(100, tick * 100) + '%';
+    bar.appendChild(mark);
   }
   bar.setAttribute('aria-hidden', 'true');
   return bar;
 }
 
 /* ---------- 오늘 화면 맨 위 블록 ----------
-   카운터 한 줄 = 이름, 현재 수 / 목표, 막대, 속도 한 줄, +1. '기록 n'을 누르면 그 줄 아래에 목록이 펼쳐진다. */
+   2026-12-17에 줄였다: 접힌 줄은 이름, 숫자, 막대, 버튼만. 줄 머리를 누르면 그 아래로 속도 문장과 기록 목록(또는 그날 상태)이 펼쳐진다.
+   접힌 줄에는 꼭 봐야 할 한마디만 남긴다(기대치보다 뒤처졌을 때, 글을 14일 넘게 안 올렸을 때, 지난 주를 보고 있을 때). */
 function renderBrief(root, y, t, h, fx, tok) {
   var head = el('div', 'y27-brief-head');
   var title = el('div', 'y27-brief-title', '2027');
@@ -59,60 +60,80 @@ function renderBrief(root, y, t, h, fx, tok) {
   root.appendChild(head);
 
   var rows = el('div', 'y27-brows');
-  Y27_TODAY.forEach(function (key) {
-    var c = y27Counter(key), list = y.log[key], count = y27Count(y, key), goal = y.goals[key];
-    var pace = y27Pace(count, goal, t), open = !!ui.open[key], ed = editing(key);
-    var row = el('div', 'y27-brow'); row.dataset.y27 = key;
-
-    var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
-    var name = el('span', 'y27-bname', c.name);
-    if (c.sub) name.appendChild(el('span', 'card-sub', c.sub));
-    var val = el('span', 'y27-bval num');
-    val.append(el('b', '', String(count)), ' / ' + goal + c.unit);
-    top.append(name, val);
-    var foot = el('div', 'y27-bfoot');
-    var toggle = btn('y27-btoggle num', '기록 ' + list.length + (open ? ' 접기' : ' 보기'));
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.addEventListener('click', function () {
-      ui.open[key] = !open;
-      if (open && ed) ui.edit = null;
-      h.redraw();
-    });
-    foot.append(el('span', 'y27-pace num', y27PaceText(count, goal, c.unit, t)), toggle);
-    main.append(top, barEl(count, goal, pace));
-    var plus = btn('btn y27-bplus', '+1');
-    plus.setAttribute('aria-label', c.name + ' +1');
-    plus.addEventListener('click', function () {
-      var e = h.add(key);
-      if (e) ui.edit = { scope: key, id: e.id, fresh: true };
-      h.redraw();
-    });
-    line.append(main, plus);
-    row.append(line, foot); // 속도 한 줄은 +1 아래까지 폭을 다 쓴다
-    if (key === 'posts') row.appendChild(postLine(y, t));
-    if (ed && !open) row.appendChild(editor(y, h, key, c));
-    if (open) row.appendChild(entryList(y, h, key, list, c));
-    rows.appendChild(row);
-  });
-  if (tok) rows.appendChild(tokRow(tok));
-  if (fx) rows.appendChild(fxRow(fx));
+  Y27_TODAY.forEach(function (key) { rows.appendChild(counterRow(y, t, h, key)); });
+  if (tok) rows.appendChild(tokRow(tok, h));
+  if (fx) rows.appendChild(fxRow(fx, h));
   root.appendChild(rows);
 }
 
-/* 클로드 토큰(매주 소진) — 한 줄: 이름, 다 쓴 주 수 / 지난 주 수, 막대, 그 주 상태 한마디와 주 범위, O. */
-function tokRow(tok) {
-  var row = el('div', 'y27-brow'); row.dataset.y27 = 'tok';
-  var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
-  var name = el('span', 'y27-bname', Y27_TOK.name);
-  name.appendChild(el('span', 'card-sub', Y27_TOK.sub));
+/* 줄 뼈대. spec: { key, name, sub, done, total, unit, ratio, tick?, hints: [노드], action: 버튼, detail(): [노드] } */
+function rowEl(spec, h) {
+  var open = !!ui.open[spec.key];
+  var row = el('div', 'y27-brow' + (open ? ' open' : '')); row.dataset.y27 = spec.key;
+  var line = el('div', 'y27-bline');
+  var main = btn('y27-bmain');
+  main.setAttribute('aria-expanded', String(open));
+  var top = el('span', 'y27-btop');
+  var name = el('span', 'y27-bname', spec.name);
+  if (spec.sub) name.appendChild(el('span', 'card-sub', spec.sub));
   var val = el('span', 'y27-bval num');
-  val.append(el('b', '', String(tok.done)), ' / ' + tok.weeks + Y27_TOK.unit);
-  top.append(name, val);
-  var bar = el('div', 'y27-bar'), fill = el('div', 'y27-fill');
-  fill.style.width = Math.min(100, tok.weeks ? tok.done / tok.weeks * 100 : 0) + '%';
-  bar.appendChild(fill); bar.setAttribute('aria-hidden', 'true');
-  main.append(top, bar);
+  val.append(el('b', '', String(spec.done)), ' / ' + spec.total + spec.unit);
+  var caret = el('span', 'y27-bcaret', '›'); caret.setAttribute('aria-hidden', 'true');
+  top.append(name, val, caret);
+  main.append(top, barEl(spec.ratio, spec.tick));
+  if (!open && spec.hints.length) {
+    var hint = el('span', 'y27-bhint num');
+    spec.hints.forEach(function (n) { hint.appendChild(n); });
+    main.appendChild(hint);
+  }
+  main.addEventListener('click', function () {
+    ui.open[spec.key] = !open;
+    if (open && editing(spec.key)) ui.edit = null;
+    h.redraw();
+  });
+  line.append(main, spec.action);
+  row.appendChild(line);
+  if (open) {
+    var detail = el('div', 'y27-bdetail');
+    spec.detail().forEach(function (n) { detail.appendChild(n); });
+    row.appendChild(detail);
+  }
+  return row;
+}
 
+/* 카운터 한 줄(독서와 영화, 새로운 사람, 글). +1은 보는 날 날짜로 저장된다(지난 날을 열어 밀린 기록을 넣을 수 있다). */
+function counterRow(y, t, h, key) {
+  var c = y27Counter(key), list = y.log[key], count = y27Count(y, key), goal = y.goals[key];
+  var pace = y27Pace(count, goal, t), hints = [];
+  if (pace.phase === 'run' && pace.diff < 0) hints.push(el('span', 'y27-bgap', y27GapText(pace.diff, c.unit)));
+  if (key === 'posts') {
+    var info = y27PostInfo(y, t);
+    if (info && info.late) hints.push(gapEl(info));
+  }
+  var plus = btn('btn y27-bplus', '+1');
+  plus.setAttribute('aria-label', c.name + ' +1');
+  plus.addEventListener('click', function () {
+    var e = h.add(key);
+    if (e) ui.edit = { scope: key, id: e.id, fresh: true };
+    h.redraw();
+  });
+  var row = rowEl({
+    key: key, name: c.name, sub: c.sub, done: count, total: goal, unit: c.unit,
+    ratio: goal ? count / goal : 0, tick: pace.phase === 'run' ? pace.elapsed / Y27.days : undefined,
+    hints: hints, action: plus,
+    detail: function () {
+      var out = [el('p', 'y27-pace num', y27PaceText(count, goal, c.unit, t))];
+      if (key === 'posts') out.push(postLine(y, t));
+      out.push(entryList(y, h, key, list, c));
+      return out;
+    }
+  }, h);
+  if (editing(key) && !ui.open[key]) row.appendChild(editor(y, h, key, c)); // +1 직후의 선택 입력 칸은 접힌 줄 아래에도 연다
+  return row;
+}
+
+/* 클로드 토큰(매주 소진) — 다 쓴 주 수 / 지난 주 수, O. 펼치면 그 주 상태 한마디와 주 범위. */
+function tokRow(tok, h) {
   var o = btn('btn y27-bfx' + (tok.on ? ' on' : ''), 'O');
   o.setAttribute('aria-label', '클로드 토큰 주간 한도 소진 O');
   if (!tok.open) o.disabled = true;
@@ -120,30 +141,24 @@ function tokRow(tok) {
     o.setAttribute('aria-pressed', String(!!tok.on));
     o.addEventListener('click', function () { tok.set(); });
   }
-  line.append(main, o);
-
-  var which = tok.thisWeek ? '이번 주' : '그 주';
-  var text = !tok.open ? '집계 전 주.' : tok.on ? which + ' 소진 완료.' : (tok.thisWeek ? '이번 주 아직. 주간 한도를 다 쓰면 O.' : '그 주 기록 없음.');
-  var foot = el('div', 'y27-bfoot');
-  foot.append(el('span', 'y27-pace', text), el('span', 'y27-bweek num', md(tok.start) + '–' + md(tok.end)));
-  row.append(line, foot);
-  return row;
+  var range = md(tok.start) + '–' + md(tok.end);
+  return rowEl({
+    key: 'tok', name: Y27_TOK.name, sub: Y27_TOK.sub, done: tok.done, total: tok.weeks, unit: Y27_TOK.unit,
+    ratio: tok.weeks ? tok.done / tok.weeks : 0,
+    hints: tok.thisWeek ? [] : [el('span', 'y27-bgap', range + ' 주')], // 지난 주를 보고 있으면 O가 어느 주에 남는지 알린다
+    action: o,
+    detail: function () {
+      var which = tok.thisWeek ? '이번 주' : '그 주';
+      var text = !tok.open ? '집계 전 주.' : tok.on ? which + ' 소진 완료.' : (tok.thisWeek ? '이번 주 아직. 주간 한도를 다 쓰면 O.' : '그 주 기록 없음.');
+      var foot = el('div', 'y27-bfoot');
+      foot.append(el('span', 'y27-pace', text), el('span', 'y27-bweek num', range));
+      return [foot];
+    }
+  }, h);
 }
 
-/* 운동(매일) — 한 줄: 이름, 한 날 수 / 지난 일수, 막대, 그날 상태 한마디, O. 운동 슬롯이나 런닝을 기록한 날은 이미 한 것으로 보고 O를 잠근다. */
-function fxRow(fx) {
-  var row = el('div', 'y27-brow'); row.dataset.y27 = 'fx';
-  var line = el('div', 'y27-bline'), main = el('div', 'y27-bmain'), top = el('div', 'y27-btop');
-  var name = el('span', 'y27-bname', Y27_FX.name);
-  name.appendChild(el('span', 'card-sub', Y27_FX.sub));
-  var val = el('span', 'y27-bval num');
-  val.append(el('b', '', String(fx.done)), ' / ' + fx.days + Y27_FX.unit);
-  top.append(name, val);
-  var bar = el('div', 'y27-bar'), fill = el('div', 'y27-fill');
-  fill.style.width = Math.min(100, fx.days ? fx.done / fx.days * 100 : 0) + '%';
-  bar.appendChild(fill); bar.setAttribute('aria-hidden', 'true');
-  main.append(top, bar);
-
+/* 운동(매일) — 한 날 수 / 지난 일수, O. 운동 슬롯이나 런닝을 기록한 날은 이미 한 것으로 보고 O를 잠근다. 펼치면 그날 상태 한마디와 런닝 기록 바로가기. */
+function fxRow(fx, h) {
   var auto = fx.mark === 'slot' || fx.mark === 'run';
   var o = btn('btn y27-bfx' + (fx.mark ? ' on' : ''), auto ? '완료' : 'O');
   o.setAttribute('aria-label', '운동 O');
@@ -152,17 +167,20 @@ function fxRow(fx) {
     o.setAttribute('aria-pressed', String(!!fx.mark));
     o.addEventListener('click', function () { fx.set(fx.mark ? null : true); });
   }
-  line.append(main, o);
-
-  var foot = el('div', 'y27-bfoot');
-  foot.appendChild(el('span', 'y27-pace', fxText(fx.mark, fx.isToday)));
-  if (fx.mark !== 'run' && fx.openRun) {
-    var go = btn('y27-btoggle y27-bgo', '런닝 기록 →');
-    go.addEventListener('click', function () { fx.openRun(); });
-    foot.appendChild(go);
-  }
-  row.append(line, foot);
-  return row;
+  return rowEl({
+    key: 'fx', name: Y27_FX.name, sub: Y27_FX.sub, done: fx.done, total: fx.days, unit: Y27_FX.unit,
+    ratio: fx.days ? fx.done / fx.days : 0, hints: [], action: o,
+    detail: function () {
+      var foot = el('div', 'y27-bfoot');
+      foot.appendChild(el('span', 'y27-pace', fxText(fx.mark, fx.isToday)));
+      if (fx.mark !== 'run' && fx.openRun) {
+        var go = btn('y27-btoggle y27-bgo', '런닝 기록 →');
+        go.addEventListener('click', function () { fx.openRun(); });
+        foot.appendChild(go);
+      }
+      return [foot];
+    }
+  }, h);
 }
 function fxText(mark, isToday) {
   if (mark === 'slot') return '운동 슬롯 기록으로 인정.';
@@ -172,12 +190,15 @@ function fxText(mark, isToday) {
 }
 
 /* 글: 마지막 공유 뒤 며칠. 14일을 넘으면 숫자만 굵고 밝게(색은 그대로 중립). 다음 차례는 마지막 글 종류의 반대. */
+function gapEl(info) {
+  var gap = el('span', 'y27-gap num');
+  gap.append('마지막 공유 후 ', el('b', info.late ? 'y27-late' : '', String(info.days)), '일');
+  return gap;
+}
 function postLine(y, t) {
   var info = y27PostInfo(y, t), wrap = el('div', 'y27-extra');
   if (!info) { wrap.appendChild(el('span', 'y27-gap', '아직 공유한 글 없음')); return wrap; }
-  var gap = el('span', 'y27-gap num');
-  gap.append('마지막 공유 후 ', el('b', info.late ? 'y27-late' : '', String(info.days)), '일');
-  wrap.appendChild(gap);
+  wrap.appendChild(gapEl(info));
   wrap.appendChild(el('span', 'y27-next', info.next ? '다음 차례: ' + info.next : '마지막 글 종류를 고르면 다음 차례가 보임'));
   return wrap;
 }

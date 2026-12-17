@@ -25,6 +25,8 @@ function app(y, t) {
 const brief = () => document.getElementById('y27Brief');
 const row = key => document.querySelector(`#y27Brief [data-y27="${key}"]`);
 const text = (key, sel) => row(key).querySelector(sel).textContent;
+const head = key => row(key).querySelector('.y27-bmain');
+const openRow = key => { if (head(key).getAttribute('aria-expanded') !== 'true') head(key).click(); }; // 줄 머리를 눌러 펼친다
 
 describe('오늘 화면의 2027', () => {
   beforeEach(mount);
@@ -41,6 +43,41 @@ describe('오늘 화면의 2027', () => {
     expect(brief().querySelectorAll('.y27-bar').length).toBe(3);
     expect(brief().querySelector('.y27-brief-note').textContent).toBe('90일째 / 381일');
     expect(document.body.textContent).not.toContain('·');
+  });
+
+  it('접힌 줄은 이름, 숫자, 막대, 버튼만. 줄 머리를 누르면 속도 문장과 기록 목록이 펼쳐지고 다시 누르면 접힌다', () => {
+    const y = normalizeY2027({ log: { media: [{ id: 'a', d: '2027-01-05', title: '원칙' }] } });
+    const h = app(y, '2027-03-15');
+    expect(brief().querySelectorAll('.y27-pace, .y27-list, .y27-bdetail, .y27-btoggle').length).toBe(0);
+    expect(head('media').getAttribute('aria-expanded')).toBe('false');
+    head('media').click();
+    expect(head('media').getAttribute('aria-expanded')).toBe('true');
+    expect(row('media').classList.contains('open')).toBe(true);
+    expect(text('media', '.y27-bdetail .y27-pace')).toBe('지금 속도면 연말 4개, 기대치보다 23개 뒤');
+    expect(row('media').querySelectorAll('.y27-item').length).toBe(1);
+    expect(row('people').querySelector('.y27-bdetail')).toBe(null); // 다른 줄은 그대로
+    head('people').click();
+    expect(row('people').querySelector('.y27-empty').textContent).toBe('기록 없음');
+    expect(row('media').querySelector('.y27-bdetail')).not.toBe(null); // 여러 줄을 같이 펼칠 수 있다
+    row('media').querySelector('.y27-item').click();
+    expect(row('media').querySelector('.y27-edit')).not.toBe(null);
+    head('media').click(); // 접으면 고치던 칸도 닫힌다
+    expect(row('media').querySelector('.y27-bdetail, .y27-edit')).toBe(null);
+    expect(h.redraw).toHaveBeenCalled();
+  });
+
+  it('접힌 줄의 한마디: 기대치보다 뒤처졌을 때만 짧게, 같거나 앞서면 없음, 펼치면 문장으로 대신', () => {
+    const y = normalizeY2027({ log: { people: [1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'p' + i, d: '2027-01-0' + i })),
+      posts: [1, 2, 3, 4, 5, 6].map(i => ({ id: 'w' + i, d: '2027-03-0' + i, kind: 'inv' })) } });
+    app(y, '2027-03-15');
+    expect(text('media', '.y27-bhint')).toBe('기대치보다 24개 뒤'); // 0 / 100, 기대치 24
+    expect(row('people').querySelector('.y27-bhint')).toBe(null);   // 7 / 20, 기대치 5: 앞
+    expect(row('posts').querySelector('.y27-bhint')).toBe(null);    // 6 / 26, 기대치 6: 같음
+    openRow('media');
+    expect(row('media').querySelector('.y27-bhint')).toBe(null);
+    expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 0개, 기대치보다 24개 뒤');
+    app(normalizeY2027(undefined), '2026-12-16'); // 첫날: 기대치 0이라 아무 줄에도 한마디가 없다
+    expect(brief().querySelectorAll('.y27-bhint').length).toBe(0);
   });
 
   it('랩과 신뢰 명단은 저장된 기록이 있어도 화면에 나오지 않고, 기록은 그대로 남는다', () => {
@@ -60,6 +97,7 @@ describe('오늘 화면의 2027', () => {
     app(y, '2026-12-16');
     expect(brief().hidden).toBe(false);
     expect(brief().querySelector('.y27-brief-note').textContent).toBe('1일째 / 381일');
+    openRow('media');
     expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 0개, 기대치와 같음');
     row('media').querySelector('.y27-bplus').click();
     expect(y.log.media[0].d).toBe('2026-12-16');
@@ -75,6 +113,7 @@ describe('오늘 화면의 2027', () => {
     const y = normalizeY2027({ log: { media: [{ id: 'd', d: '2026-12-18' }] } });
     app(y, '2026-12-20');
     expect(brief().querySelector('.y27-brief-note').textContent).toBe('5일째 / 381일');
+    openRow('media');
     expect(text('media', '.y27-pace')).toBe('지금 속도면 연말 76개, 기대치와 같음');
     for (let i = 0; i < 11; i++) y.log.media.push({ id: 'm' + i, d: '2027-02-' + String(i + 1).padStart(2, '0') });
     app(y, '2027-03-15');
@@ -120,16 +159,14 @@ describe('오늘 화면의 2027', () => {
     expect(y.log.posts.length).toBe(1);
   });
 
-  it('기록 n을 누르면 그 줄 아래 목록, 날짜 수정과 개별 삭제', () => {
+  it('줄을 펼치면 그 아래 기록 목록, 날짜 수정과 개별 삭제', () => {
     const y = normalizeY2027({ log: { media: [
       { id: 'a', d: '2027-01-05', title: '원칙', kind: 'book' }, { id: 'b', d: '2027-02-01', kind: 'film' },
       { id: 'c', d: '2026-12-20', title: '12월 책' }, { id: 'd', d: '2026-12-01', title: '시작 전 책' }
     ] } });
     app(y, '2027-03-15');
     expect(row('media').querySelector('.y27-list')).toBe(null);
-    expect(text('media', '.y27-btoggle')).toBe('기록 4 보기');
-    row('media').querySelector('.y27-btoggle').click();
-    expect(text('media', '.y27-btoggle')).toBe('기록 4 접기');
+    openRow('media');
     const rows = () => [...row('media').querySelectorAll('.y27-item')];
     expect(rows().map(r => r.dataset.entry)).toEqual(['b', 'a', 'c', 'd']);
     expect(rows()[0].textContent).toBe('2.1제목 없음영화');
@@ -154,6 +191,12 @@ describe('오늘 화면의 2027', () => {
   it('글: 마지막 공유 후 n일, 14일을 넘으면 숫자만 강조, 다음 차례', () => {
     const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-03-01', kind: 'inv' }] } });
     app(y, '2027-03-15');
+    expect(row('posts').querySelector('.y27-gap')).toBe(null); // 14일까지는 접힌 줄에 안 나온다
+    app(y, '2027-03-16');
+    expect(text('posts', '.y27-bhint .y27-gap')).toBe('마지막 공유 후 15일'); // 14일을 넘으면 접힌 줄에도 나온다
+    expect(text('posts', '.y27-bhint .y27-late')).toBe('15');
+    app(y, '2027-03-15');
+    openRow('posts');
     expect(text('posts', '.y27-gap')).toBe('마지막 공유 후 14일');
     expect(row('posts').querySelector('.y27-late')).toBe(null);
     expect(text('posts', '.y27-next')).toBe('다음 차례: 잡상');
@@ -172,7 +215,7 @@ describe('오늘 화면의 2027', () => {
   it('정상, 최소, 미달 표시 클래스를 쓰지 않는다', () => {
     const y = normalizeY2027({ log: { posts: [{ id: 'a', d: '2027-01-01', kind: 'inv' }] } });
     app(y, '2027-03-15');
-    row('posts').querySelector('.y27-btoggle').click();
+    openRow('posts');
     expect(document.querySelectorAll('.sel-o, .sel-x, .done-flag, .full, .min, .miss, .bar-fill, .danger, .forge-row').length).toBe(0);
   });
 });
@@ -180,12 +223,23 @@ describe('오늘 화면의 2027', () => {
 describe('클로드 토큰(매주 소진) 줄', () => {
   beforeEach(mount);
   const tokRow = () => document.querySelector('#y27Brief [data-y27="tok"]');
-  function draw(tok, fx) {
+  function draw(tok, fx, expand = true) {
     const h = { add: vi.fn(), patch: vi.fn(), text: vi.fn(), remove: vi.fn(), redraw: vi.fn() };
     const full = { done: 2, weeks: 14, on: false, thisWeek: true, open: true, start: '2027-03-15', end: '2027-03-21', set: vi.fn(), ...tok };
-    renderY27Today(normalizeY2027(undefined), '2027-03-15', h, fx, full);
+    const paint = () => renderY27Today(normalizeY2027(undefined), '2027-03-15', h, fx, full);
+    paint();
+    const main = tokRow().querySelector('.y27-bmain');
+    if (expand && main.getAttribute('aria-expanded') !== 'true') { main.click(); paint(); } // 그 주 상태 한마디는 펼친 줄에 있다
     return full;
   }
+
+  it('접힌 줄: 이번 주면 한마디 없음, 지난 주를 보고 있으면 O가 남는 주를 알린다', () => {
+    draw({}, undefined, false);
+    expect(tokRow().querySelector('.y27-bhint, .y27-pace, .y27-bweek')).toBe(null);
+    expect(tokRow().querySelector('.y27-bfx').textContent).toBe('O');
+    draw({ thisWeek: false, start: '2027-03-08', end: '2027-03-14' }, undefined, false);
+    expect(tokRow().querySelector('.y27-bhint').textContent).toBe('3.8–3.14 주');
+  });
 
   it('글과 운동 사이: 다 쓴 주 수 / 지난 주 수, 막대, 주 범위, O', () => {
     draw({}, { done: 3, days: 5, mark: null, isToday: true, set: vi.fn(), openRun: vi.fn() });
@@ -239,7 +293,10 @@ describe('운동(매일) 줄', () => {
     const y = normalizeY2027(undefined);
     const h = { add: vi.fn(), patch: vi.fn(), text: vi.fn(), remove: vi.fn(), redraw: vi.fn() };
     const full = { done: 3, days: 5, mark: null, isToday: true, set: vi.fn(), openRun: vi.fn(), ...fx };
-    renderY27Today(y, t, h, full);
+    const paint = () => renderY27Today(y, t, h, full);
+    paint();
+    const main = fxRow() && fxRow().querySelector('.y27-bmain');
+    if (main && main.getAttribute('aria-expanded') !== 'true') { main.click(); paint(); } // 그날 상태 한마디와 런닝 바로가기는 펼친 줄에 있다
     return full;
   }
 
