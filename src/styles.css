@@ -887,7 +887,7 @@ table.ledger.month-ledger th:last-child, table.ledger.month-ledger td:last-child
 .y27-bweek { flex: 0 0 auto; min-height: 32px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
 .y27-brief .btn:focus-visible { outline-color: var(--muted); }
 .y27-creed {
-  margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line);
+  margin-top: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
   font-size: 13px; line-height: 1.65; color: var(--muted); word-break: keep-all;
 }
 .y27-creed b { color: var(--text); font-weight: 700; }

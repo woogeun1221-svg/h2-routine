@@ -59,16 +59,16 @@ function renderBrief(root, y, t, h, fx, tok) {
   head.appendChild(title);
   root.appendChild(head);
 
+  // 제목 바로 아래: 이 숫자들이 향하는 목표 문장(2026-12-17, 사용자 글 그대로. 처음엔 블록 맨 아래였고 같은 날 사용자 지시로 올림)
+  var creed = el('p', 'y27-creed');
+  creed.append(el('b', '', Y27_CREED.lead), ' ' + Y27_CREED.body);
+  root.appendChild(creed);
+
   var rows = el('div', 'y27-brows');
   Y27_TODAY.forEach(function (key) { rows.appendChild(counterRow(y, t, h, key)); });
   if (tok) rows.appendChild(tokRow(tok, h));
   if (fx) rows.appendChild(fxRow(fx, h));
   root.appendChild(rows);
-
-  // 블록 맨 아래: 이 숫자들이 향하는 목표 문장(2026-12-17, 사용자 글 그대로)
-  var creed = el('p', 'y27-creed');
-  creed.append(el('b', '', Y27_CREED.lead), ' ' + Y27_CREED.body);
-  root.appendChild(creed);
 }
 
 /* 줄 뼈대. spec: { key, name, sub, done, total, unit, ratio, tick?, hints: [노드], action: 버튼, detail(): [노드] } */

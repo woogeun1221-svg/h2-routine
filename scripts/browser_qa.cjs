@@ -504,10 +504,10 @@ async function y27Scenario(browser, origin) {
   assert.deepEqual(saved.y2027.log.people.map(e => [e.d, e.title]), [['2027-03-15', '새로 만난 사람']]);
   await goneOk();
 
-  // 2027 블록 맨 아래의 목표 문장
+  // 2027 제목 바로 아래의 목표 문장
   assert.equal(await page.locator('#y27Brief .y27-creed').innerText(),
     '폴라라이즈. 뾰족함을 목표로, 볼록한 베팅을 고르자. 극단적인 N과 S를 바탕으로 좋은 수익률 및 주변 지인들로부터의 신뢰를.');
-  assert.equal(await page.evaluate(() => document.getElementById('y27Brief').lastElementChild.className), 'y27-creed');
+  assert.deepEqual(await page.evaluate(() => [...document.getElementById('y27Brief').children].map(n => n.className)), ['y27-brief-head', 'y27-creed', 'y27-brows']);
   // 화면 순서: 2027 블록 → 최근 14일 → 연속 생존과 이달 정상 → 하루 만족도 → … → 카드
   assert.deepEqual(await page.evaluate(() => [...document.getElementById('screen-today').children]
     .map(n => n.id || n.className).filter(k => ['y27Brief', 'strip-section', 'chips', 'reflection', 'cards'].includes(k))),
@@ -804,7 +804,8 @@ async function y27Scenario(browser, origin) {
         assert.equal(await page.locator('#y27Brief .y27-bmain[aria-expanded="false"]').count(), 5); // 줄은 접혀 있다
         assert.equal(await page.locator('#y27Brief .y27-pace').count(), 0);
         assert.equal(await page.locator('#ruleFold').evaluate(el => el.open), false);
-        assert((await page.locator('#y27Brief .y27-creed').innerText()).startsWith('폴라라이즈.')); // 블록 맨 아래 목표 문장
+        assert((await page.locator('#y27Brief .y27-creed').innerText()).startsWith('폴라라이즈.')); // 제목 바로 아래 목표 문장
+        assert.equal(await page.evaluate(() => document.querySelector('#y27Brief .y27-brief-head').nextElementSibling.className), 'y27-creed');
         assert.equal((await page.locator('#y27Brief').innerText()).includes('·'), false);
         assert.equal(await page.locator('#y27More, #y27Rap, #y27Trust, .y27-card, .y27-trow').count(), 0); // 랩과 신뢰 명단은 화면에서 뺌
         await page.screenshot({ path: path.join(report, 'production-today-390.png') });

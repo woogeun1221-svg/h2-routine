@@ -80,13 +80,12 @@ describe('오늘 화면의 2027', () => {
     expect(brief().querySelectorAll('.y27-bhint').length).toBe(0);
   });
 
-  it('맨 아래에 목표 문장: 첫 낱말은 굵게, 나머지는 사용자가 준 글 그대로', () => {
+  it('제목 바로 아래에 목표 문장: 첫 낱말은 굵게, 나머지는 사용자가 준 글 그대로', () => {
     app(normalizeY2027(undefined), '2027-03-15');
     const creed = brief().querySelector('.y27-creed');
     expect(creed.textContent).toBe('폴라라이즈. 뾰족함을 목표로, 볼록한 베팅을 고르자. 극단적인 N과 S를 바탕으로 좋은 수익률 및 주변 지인들로부터의 신뢰를.');
     expect(creed.querySelector('b').textContent).toBe('폴라라이즈.');
-    expect(brief().lastElementChild).toBe(creed); // 줄들 아래, 블록의 맨 끝
-    expect(creed.previousElementSibling.className).toBe('y27-brows');
+    expect([...brief().children].map(n => n.className)).toEqual(['y27-brief-head', 'y27-creed', 'y27-brows']); // 2027 제목, 목표 문장, 줄들
     app(normalizeY2027(undefined), '2026-12-15'); // 기간 밖에서는 블록과 함께 숨는다
     expect(brief().querySelector('.y27-creed')).toBe(null);
   });
